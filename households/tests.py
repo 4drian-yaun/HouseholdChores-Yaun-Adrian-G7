@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
@@ -197,3 +198,42 @@ class MemberTests(TestCase):
         self.assertContains(response, "You have left")
         self.boss_member.refresh_from_db()
         self.assertFalse(self.boss_member.is_active)
+
+    def test_active_admin_requires_linked_user_at_service_and_db(self):
+        with self.assertRaises(MemberError):
+            add_member(self.household, "Ghost Admin", None, role=HouseholdMember.Role.ADMIN)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            HouseholdMember.objects.create(
+                household=self.household,
+                user=None,
+                display_name="Direct Ghost Admin",
+                role=HouseholdMember.Role.ADMIN,
+                rotation_order=9,
+                is_active=True,
+            )
+
+    def test_member_move_post_only_and_feedback_message(self):
+        ana, _ = add_member(self.household, "Ana", self.ana)
+        self.client.force_login(self.boss)
+        self.assertEqual(
+            self.client.get(reverse("member_move", args=[ana.pk, "up"])).status_code, 405
+        )
+        self.assertEqual(
+            self.client.post(reverse("member_move", args=[ana.pk, "sideways"])).status_code, 404
+        )
+        response = self.client.post(reverse("member_move", args=[ana.pk, "up"]), follow=True)
+        self.assertContains(response, "Updated rotation order for Ana.")
+
+    def test_member_remove_self_confirmation_page_shows_warning(self):
+        self.client.force_login(self.boss)
+        response = self.client.get(reverse("member_remove", args=[self.boss_member.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "You cannot remove yourself")
+        self.assertNotContains(response, "Yes, remove member")
+
+    def test_create_household_short_name_shows_validation_error(self):
+        fresh = make_user("shorty")
+        self.client.force_login(fresh)
+        response = self.client.post(reverse("household_create"), {"name": "A"}, follow=True)
+        self.assertContains(response, "at least 2 characters")
+        self.assertFalse(HouseholdMember.objects.filter(user=fresh).exists())
