@@ -1,31 +1,71 @@
 (() => {
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 0. Unified Theme & Color Palette Picker
+  // 0. Unified Theme & Color Palette Picker + Signature Horizontal Curtain Wipe
   const themeMeta = document.getElementById("themeColorMeta");
   const modeButtons = document.querySelectorAll("[data-theme-choice]");
 
-  const applyTheme = (theme, persist) => {
-    document.documentElement.setAttribute("data-theme", theme);
-    if (persist) {
-      localStorage.setItem("hc-theme", theme);
+  const runThemeWipe = (mutateFn) => {
+    if (prefersReducedMotion) {
+      mutateFn();
+      return;
     }
-    if (themeMeta) {
-      themeMeta.setAttribute("content", theme === "dark" ? "#1c1e21" : "#fcfcfd");
+    const spawnBeam = () => {
+      const beam = document.createElement("div");
+      beam.className = "theme-wipe-beam";
+      beam.setAttribute("aria-hidden", "true");
+      document.body.appendChild(beam);
+      window.setTimeout(() => beam.remove(), 460);
+    };
+    if (typeof document.startViewTransition === "function") {
+      try {
+        document.startViewTransition(() => {
+          mutateFn();
+        });
+        spawnBeam();
+        return;
+      } catch {
+        // Fallback if a transition is already active
+      }
     }
-    modeButtons.forEach((btn) => {
-      const active = btn.getAttribute("data-theme-choice") === theme;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
+    mutateFn();
+    spawnBeam();
+  };
+
+  const syncThemeColorMeta = () => {
+    if (!themeMeta) return;
+    requestAnimationFrame(() => {
+      const pageBg = getComputedStyle(document.documentElement).getPropertyValue("--page").trim();
+      if (pageBg) themeMeta.setAttribute("content", pageBg);
     });
   };
 
+  const applyTheme = (theme, persist, animate) => {
+    const commit = () => {
+      document.documentElement.setAttribute("data-theme", theme);
+      if (persist) {
+        localStorage.setItem("hc-theme", theme);
+      }
+      syncThemeColorMeta();
+      modeButtons.forEach((btn) => {
+        const active = btn.getAttribute("data-theme-choice") === theme;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+    };
+    if (animate && document.documentElement.getAttribute("data-theme") !== theme) {
+      runThemeWipe(commit);
+    } else {
+      commit();
+    }
+  };
+
   const initialTheme = document.documentElement.getAttribute("data-theme") || "light";
-  applyTheme(initialTheme, false);
+  applyTheme(initialTheme, false, false);
 
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
     if (!localStorage.getItem("hc-theme")) {
-      applyTheme(e.matches ? "dark" : "light", false);
+      applyTheme(e.matches ? "dark" : "light", false, false);
     }
   });
 
@@ -33,7 +73,7 @@
     btn.addEventListener("click", () => {
       const choice = btn.getAttribute("data-theme-choice");
       if (choice === "light" || choice === "dark") {
-        applyTheme(choice, true);
+        applyTheme(choice, true, true);
       }
     });
   });
@@ -43,7 +83,7 @@
   const palettePopover = document.getElementById("palettePopover");
   const paletteSwatches = document.querySelectorAll("[data-palette-choice]");
 
-  const applyPalette = (palette, persist) => {
+  const applyPalette = (palette, persist, animate) => {
     const valid = [
       "blue", "indigo", "sky", "teal", "emerald",
       "violet", "pink", "rose", "amber", "slate",
@@ -52,53 +92,59 @@
       "berry", "citrus", "midnight",
     ];
     const next = valid.includes(palette) ? palette : "blue";
-    document.documentElement.setAttribute("data-palette", next);
-    if (persist) {
-      localStorage.setItem("hc-palette", next);
+    const commit = () => {
+      document.documentElement.setAttribute("data-palette", next);
+      if (persist) {
+        localStorage.setItem("hc-palette", next);
+      }
+      syncThemeColorMeta();
+      paletteSwatches.forEach((btn) => {
+        const active = btn.getAttribute("data-palette-choice") === next;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+    };
+    if (animate && document.documentElement.getAttribute("data-palette") !== next) {
+      runThemeWipe(commit);
+    } else {
+      commit();
     }
-    paletteSwatches.forEach((btn) => {
-      const active = btn.getAttribute("data-palette-choice") === next;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
   };
 
-  applyPalette(document.documentElement.getAttribute("data-palette") || localStorage.getItem("hc-palette") || "blue", false);
+  applyPalette(document.documentElement.getAttribute("data-palette") || localStorage.getItem("hc-palette") || "blue", false, false);
 
   if (palettePicker && paletteToggle && palettePopover) {
+    const isPopoverOpen = () => palettePopover.getAttribute("data-open") === "true";
+
     const setPopoverOpen = (open) => {
-      palettePopover.hidden = !open;
+      palettePopover.setAttribute("data-open", String(open));
+      if (open) {
+        palettePopover.removeAttribute("inert");
+      } else {
+        palettePopover.setAttribute("inert", "");
+      }
       paletteToggle.setAttribute("aria-expanded", String(open));
     };
 
     paletteToggle.addEventListener("click", (e) => {
       e.stopPropagation();
-      setPopoverOpen(palettePopover.hidden);
+      setPopoverOpen(!isPopoverOpen());
     });
 
     paletteSwatches.forEach((btn) => {
       btn.addEventListener("click", () => {
-        applyPalette(btn.getAttribute("data-palette-choice"), true);
-        if (!prefersReducedMotion) {
-          const mark = document.querySelector(".brand-mark");
-          if (mark) {
-            mark.classList.remove("is-pulsing");
-            void mark.offsetWidth;
-            mark.classList.add("is-pulsing");
-          }
-          spawnGlobalSparks(btn);
-        }
+        applyPalette(btn.getAttribute("data-palette-choice"), true, true);
       });
     });
 
     document.addEventListener("click", (e) => {
-      if (!palettePopover.hidden && !palettePicker.contains(e.target)) {
+      if (isPopoverOpen() && !palettePicker.contains(e.target)) {
         setPopoverOpen(false);
       }
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !palettePopover.hidden) {
+      if (e.key === "Escape" && isPopoverOpen()) {
         setPopoverOpen(false);
         paletteToggle.focus();
       }
@@ -257,7 +303,6 @@
       if (!value) return;
       try {
         await navigator.clipboard.writeText(value);
-        spawnGlobalSparks(btn, 6);
         const prevHtml = btn.innerHTML;
         btn.textContent = "Copied!";
         btn.classList.add("copied");
@@ -290,31 +335,36 @@
     });
   });
 
-  // 5. Interactive Dashboard Chore Filters + Coordinated Live Search
+  // 5. Interactive Dashboard Chore Filters + Coordinated Live Search (Table + Kanban Board)
   const filterGroup = document.querySelector("[data-chore-filter]");
-  const choreSearchInput = document.querySelector('[data-table-search=".chore-row"]');
+  const choreSearchInput = document.querySelector('[data-table-search*=".chore-row"]');
   if (filterGroup || choreSearchInput) {
     const buttons = filterGroup ? filterGroup.querySelectorAll(".pill") : [];
     const rows = document.querySelectorAll(".chore-row");
+    const boardCards = document.querySelectorAll(".kb-card");
     const emptyMsg = document.querySelector(".filter-empty");
     let activeMode = "all";
     let searchQuery = "";
 
+    const matchesItem = (el) => {
+      const isMine = el.getAttribute("data-mine") === "true";
+      const status = el.getAttribute("data-status");
+      let show = true;
+      if (activeMode === "mine") show = isMine;
+      else if (activeMode === "pending") show = status === "pending";
+      else if (activeMode === "completed") show = status === "completed";
+
+      if (show && searchQuery) {
+        const text = (el.textContent || "").toLowerCase();
+        show = text.includes(searchQuery);
+      }
+      return show;
+    };
+
     const applyChoreFilters = (animate) => {
       let visibleCount = 0;
       rows.forEach((row) => {
-        const isMine = row.getAttribute("data-mine") === "true";
-        const status = row.getAttribute("data-status");
-        let show = true;
-        if (activeMode === "mine") show = isMine;
-        else if (activeMode === "pending") show = status === "pending";
-        else if (activeMode === "completed") show = status === "completed";
-
-        if (show && searchQuery) {
-          const text = (row.textContent || "").toLowerCase();
-          show = text.includes(searchQuery);
-        }
-
+        const show = matchesItem(row);
         row.hidden = !show;
         if (show) {
           visibleCount += 1;
@@ -324,6 +374,11 @@
             row.classList.add("row-pop");
           }
         }
+      });
+
+      boardCards.forEach((card) => {
+        const show = matchesItem(card);
+        card.hidden = !show;
       });
 
       if (emptyMsg) {
@@ -345,6 +400,64 @@
         applyChoreFilters(false);
       });
     }
+  }
+
+  // 5b. Dashboard View Mode Switcher (Table vs Kanban Board) with Spring Glider & Reveal
+  const dashViewGroup = document.querySelector("[data-dashboard-view]");
+  if (dashViewGroup) {
+    const viewBtns = Array.from(dashViewGroup.querySelectorAll("[data-view]"));
+    const panels = document.querySelectorAll("[data-view-panel]");
+
+    const viewGlider = document.createElement("span");
+    viewGlider.className = "view-glider";
+    viewGlider.setAttribute("aria-hidden", "true");
+    dashViewGroup.prepend(viewGlider);
+    dashViewGroup.classList.add("has-view-glider");
+
+    const syncViewGlider = () => {
+      const active = dashViewGroup.querySelector("[data-view].active") || viewBtns[0];
+      if (!active || !active.offsetWidth) return;
+      viewGlider.style.width = `${active.offsetWidth}px`;
+      viewGlider.style.height = `${active.offsetHeight}px`;
+      viewGlider.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+    };
+
+    const setDashView = (mode, persist, animate) => {
+      viewBtns.forEach((b) => b.classList.toggle("active", b.getAttribute("data-view") === mode));
+      panels.forEach((p) => {
+        const show = p.getAttribute("data-view-panel") === mode;
+        p.hidden = !show;
+        if (show && animate && !prefersReducedMotion) {
+          p.classList.remove("panel-reveal");
+          void p.offsetWidth;
+          p.classList.add("panel-reveal");
+          if (mode === "board") {
+            p.querySelectorAll(".kb-card").forEach((card, i) => {
+              card.style.setProperty("--kd", `${Math.min(i, 8) * 35}ms`);
+            });
+          }
+        }
+      });
+      requestAnimationFrame(syncViewGlider);
+      if (persist) {
+        try { sessionStorage.setItem("hc-dash-view", mode); } catch {}
+      }
+    };
+    const savedView = (() => {
+      try { return sessionStorage.getItem("hc-dash-view"); } catch { return null; }
+    })();
+    if (savedView === "board" || savedView === "table") {
+      setDashView(savedView, false, false);
+    } else {
+      requestAnimationFrame(syncViewGlider);
+    }
+    window.addEventListener("resize", syncViewGlider, { passive: true });
+    window.addEventListener("load", syncViewGlider);
+    viewBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setDashView(btn.getAttribute("data-view") || "table", true, true);
+      });
+    });
   }
 
   // 6. Auto-submit history filter selects
@@ -442,8 +555,8 @@
       demoChart.classList.toggle("is-celebrating", allDone);
       if (footEl) {
         footEl.innerHTML = allDone
-          ? "All chores complete! Press <strong>Next Mon</strong> to rotate everyone forward."
-          : "Click checkboxes or press <strong>Next Mon</strong> to preview rotation";
+          ? "All chores complete! Click <strong>Next Monday</strong> to rotate everyone forward."
+          : "Check off a task or click <strong>Next Monday</strong> to preview the handoff.";
       }
     };
 
@@ -501,23 +614,9 @@
         syncDemo();
       });
     }
-
-    // Subtle 3D tilt on desktop pointer move
-    if (!prefersReducedMotion && window.matchMedia("(hover: hover)").matches) {
-      demoChart.addEventListener("pointermove", (e) => {
-        const r = demoChart.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width - 0.5;
-        const py = (e.clientY - r.top) / r.height - 0.5;
-        demoChart.style.transform = `perspective(900px) rotateX(${(-py * 5).toFixed(2)}deg) rotateY(${(px * 5).toFixed(2)}deg)`;
-      });
-      demoChart.addEventListener("pointerleave", () => {
-        demoChart.style.transform = "";
-      });
-    }
   }
 
-  // 10b. Global Anime.js-Inspired Kinetic Effects (Active Across ALL Pages)
-  // 1) Global scroll progress bar (GPU scaleX at native refresh rate, zero lag)
+  // 10b. Reading Progress Rail (Landing / Long Scroll Pages)
   const progressBar = document.querySelector("[data-scroll-progress]");
   if (progressBar) {
     let progressTicking = false;
@@ -538,89 +637,16 @@
     syncScrollProgress();
   }
 
-  // 2) Staggered word-by-word spring headline (landing + page headers)
-  const headlineTargets = document.querySelectorAll("[data-stagger-words], .page-head h1");
-  if (!prefersReducedMotion) {
-    headlineTargets.forEach((h1) => {
-      // Only split pure text headings (preserve inline badges/tags if any)
-      if (h1.children.length > 0) return;
-      const words = h1.textContent.trim().split(/\s+/);
-      if (!words.length || !words[0]) return;
-      h1.textContent = "";
-      words.forEach((word, i) => {
-        const span = document.createElement("span");
-        span.className = "kinetic-word";
-        span.style.setProperty("--wd", `${Math.min(i * 65, 320)}ms`);
-        span.textContent = word;
-        h1.appendChild(span);
-        if (i < words.length - 1) h1.appendChild(document.createTextNode(" "));
-      });
-    });
-  }
-
-  // 3) Interactive stagger dot grid (desktop mouse-only; disabled on touch/mobile)
-  if (canUseKineticGrid()) {
-    const heroGrid = document.querySelector("[data-kinetic-grid]");
-    if (heroGrid) {
-      initKineticGrid(heroGrid, heroGrid.closest(".landing-hero"), 11, 6);
-    } else {
-      const pageHead = document.querySelector(".page-head");
-      const authBox = document.querySelector(".auth.auth-centered");
-      if (pageHead) {
-        const g = document.createElement("div");
-        g.className = "kinetic-grid kinetic-grid-subtle";
-        g.setAttribute("aria-hidden", "true");
-        pageHead.prepend(g);
-        initKineticGrid(g, pageHead, 12, 3);
-      } else if (authBox) {
-        const g = document.createElement("div");
-        g.className = "kinetic-grid kinetic-grid-subtle";
-        g.setAttribute("aria-hidden", "true");
-        authBox.prepend(g);
-        initKineticGrid(g, authBox, 10, 6);
-      }
-    }
-  }
-
-  // 4) Global subtle magnetic spring pull on primary CTAs & action buttons
-  if (!prefersReducedMotion && window.matchMedia("(hover: hover)").matches) {
-    const magTargets = document.querySelectorAll(
-      "[data-magnetic], .head-actions .btn-link, .btn-done, .landing-cta .btn-link"
-    );
-    magTargets.forEach((btn) => {
-      btn.addEventListener("pointermove", (e) => {
-        const r = btn.getBoundingClientRect();
-        const dx = ((e.clientX - r.left) / r.width - 0.5) * 7;
-        const dy = ((e.clientY - r.top) / r.height - 0.5) * 5;
-        btn.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-      });
-      btn.addEventListener("pointerleave", () => {
-        btn.style.transform = "";
-      });
-    });
-  }
-
-  // 6) Global staggered row/item cascade on tables, member bars & info lists
-  if (!prefersReducedMotion) {
-    document.querySelectorAll("tbody, .member-bars, .info-list, .quick-links").forEach((group) => {
-      Array.from(group.children).forEach((child, idx) => {
-        if (idx > 12) return;
-        child.classList.add("kinetic-row");
-        child.style.setProperty("--rd", `${idx * 38}ms`);
-      });
-    });
-  }
-
-  // 7) Celebratory spark burst on clicking real "Mark done ✓" buttons
+  // 7) Celebratory micro-spark on genuine chore completion ("Mark done ✓" — rare/delight tier)
   document.querySelectorAll(".btn-done").forEach((btn) => {
     btn.addEventListener("click", () => {
       spawnGlobalSparks(btn, 8);
     });
   });
 
-  // 7b) Sliding spring indicator pill in desktop topbar navigation
+  // 7b) Sliding spring indicator pill in desktop guest topbar navigation
   const topNav = document.getElementById("mainNav");
-  if (topNav) {
+  if (topNav && !topNav.classList.contains("sidebar-nav")) {
     const navLinks = Array.from(topNav.querySelectorAll("a:not(.nav-cta):not(.nav-login)"));
     if (navLinks.length) {
       const glider = document.createElement("span");
@@ -999,32 +1025,48 @@
     });
   }
 
-  // 11b. Analytics: Interactive SVG Area Chart hover crosshair + Area/Bars & Chore toggles
+  // 11b. Analytics: Interactive Multi-Series Hero Chart Crosshair Scrub + Glass Tooltip
   const areaChart = document.querySelector("[data-area-chart]");
   if (areaChart) {
     const svg = areaChart.querySelector("svg");
+    const vbW = parseFloat(areaChart.getAttribute("data-vb-w") || "520");
+    const vbH = parseFloat(areaChart.getAttribute("data-vb-h") || "170");
     const crosshair = areaChart.querySelector("[data-area-crosshair]");
     const tooltip = areaChart.querySelector("[data-area-tooltip]");
     const ttTitle = areaChart.querySelector("[data-at-title]");
     const ttDetail = areaChart.querySelector("[data-at-detail]");
-    const nodes = areaChart.querySelectorAll("[data-area-node]");
+    const ttDoneVal = areaChart.querySelector("[data-at-done-val]");
+    const ttMissedVal = areaChart.querySelector("[data-at-missed-val]");
+    const nodes = Array.from(areaChart.querySelectorAll("[data-area-node]"));
 
     const showNode = (node) => {
+      if (!node) return;
       nodes.forEach((n) => n.classList.toggle("is-active", n === node));
       const x = parseFloat(node.getAttribute("data-x") || "0");
       const y = parseFloat(node.getAttribute("data-y") || "0");
       if (crosshair) {
-        crosshair.setAttribute("x1", String(x));
-        crosshair.setAttribute("x2", String(x));
+        crosshair.style.transform = `translateX(${x}px)`;
         crosshair.classList.add("is-visible");
       }
       if (tooltip && svg) {
         const rect = svg.getBoundingClientRect();
-        const leftPx = (x / 520) * rect.width;
-        const topPx = (y / 170) * rect.height;
-        tooltip.style.left = `${Math.max(66, Math.min(rect.width - 66, leftPx))}px`;
-        tooltip.style.top = `${Math.max(40, topPx)}px`;
+        const leftPx = (x / vbW) * rect.width;
+        const topPx = (y / vbH) * rect.height;
+        const clampedX = Math.max(96, Math.min(rect.width - 96, leftPx));
+        const clampedY = Math.max(76, Math.min(rect.height - 20, topPx));
+        tooltip.style.setProperty("--tt-x", `${clampedX}px`);
+        tooltip.style.setProperty("--tt-y", `${clampedY}px`);
         if (ttTitle) ttTitle.textContent = node.getAttribute("data-label") || "";
+        if (ttDoneVal) {
+          const r = node.getAttribute("data-rate") || "";
+          const d = node.getAttribute("data-done") || "";
+          ttDoneVal.textContent = d ? `${r} (${d})` : r;
+        }
+        if (ttMissedVal) {
+          const mr = node.getAttribute("data-missed-rate") || "";
+          const m = node.getAttribute("data-missed") || "";
+          ttMissedVal.textContent = m ? `${mr} (${m})` : mr;
+        }
         if (ttDetail) ttDetail.textContent = node.getAttribute("data-detail") || "";
         tooltip.hidden = false;
       }
@@ -1041,10 +1083,31 @@
       node.addEventListener("focus", () => showNode(node));
       node.addEventListener("click", () => showNode(node));
     });
+
+    // Smooth continuous scrub across chart width (Conceptzilla crosshair glide)
+    if (svg && nodes.length) {
+      svg.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+        const svgX = ((e.clientX - rect.left) / rect.width) * vbW;
+        let nearest = nodes[0];
+        let minDist = Infinity;
+        nodes.forEach((n) => {
+          const nx = parseFloat(n.getAttribute("data-x") || "0");
+          const dist = Math.abs(nx - svgX);
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = n;
+          }
+        });
+        showNode(nearest);
+      });
+    }
     areaChart.addEventListener("mouseleave", hideNode);
   }
 
-  // Trend chart mode toggle (Area vs Bars)
+  // Trend chart mode toggle (Area vs Bars) with smooth reveal
   const trendModeGroup = document.querySelector("[data-trend-mode]");
   if (trendModeGroup) {
     const modeBtns = trendModeGroup.querySelectorAll(".pill");
@@ -1054,13 +1117,19 @@
         const mode = btn.getAttribute("data-mode");
         modeBtns.forEach((b) => b.classList.toggle("active", b === btn));
         panels.forEach((p) => {
-          p.hidden = p.getAttribute("data-trend-panel") !== mode;
+          const show = p.getAttribute("data-trend-panel") === mode;
+          p.hidden = !show;
+          if (show && !prefersReducedMotion) {
+            p.classList.remove("panel-reveal");
+            void p.offsetWidth;
+            p.classList.add("panel-reveal");
+          }
         });
       });
     });
   }
 
-  // Chore reliability view toggle (Most missed vs All chores)
+  // Chore reliability view toggle (Most missed vs All chores) with smooth reveal
   const choreViewGroup = document.querySelector("[data-chore-view]");
   if (choreViewGroup) {
     const viewBtns = choreViewGroup.querySelectorAll(".pill");
@@ -1070,7 +1139,13 @@
         const view = btn.getAttribute("data-view");
         viewBtns.forEach((b) => b.classList.toggle("active", b === btn));
         panels.forEach((p) => {
-          p.hidden = p.getAttribute("data-chore-panel") !== view;
+          const show = p.getAttribute("data-chore-panel") === view;
+          p.hidden = !show;
+          if (show && !prefersReducedMotion) {
+            p.classList.remove("panel-reveal");
+            void p.offsetWidth;
+            p.classList.add("panel-reveal");
+          }
         });
       });
     });
@@ -1330,6 +1405,7 @@
 
     const input = document.createElement("input");
     input.type = "text";
+    input.id = (select.id || select.name || "combo") + "_combo";
     input.className = "combo-input";
     input.autocomplete = "off";
     input.placeholder = placeholder;
@@ -1534,4 +1610,274 @@
       }
     });
   });
+
+  // 19. Conceptzilla Workspace Shell: Sidebar Collapse, Mobile Drawer & Gliding Underline Tabs
+  const appSidebar = document.getElementById("appSidebar");
+  const sidebarScrim = document.getElementById("sidebarScrim");
+  const sidebarToggle = document.getElementById("sidebarToggle");
+  const sidebarCloseBtn = document.getElementById("sidebarCloseBtn");
+  const sidebarCollapseBtn = document.getElementById("sidebarCollapseBtn");
+
+  if (appSidebar) {
+    const setDrawer = (open) => {
+      appSidebar.classList.toggle("is-open", open);
+      if (sidebarScrim) sidebarScrim.hidden = !open;
+      if (sidebarToggle) sidebarToggle.setAttribute("aria-expanded", String(open));
+      document.body.style.overflow = open ? "hidden" : "";
+    };
+
+    if (sidebarToggle) {
+      sidebarToggle.addEventListener("click", () => setDrawer(!appSidebar.classList.contains("is-open")));
+    }
+    if (sidebarCloseBtn) {
+      sidebarCloseBtn.addEventListener("click", () => setDrawer(false));
+    }
+    if (sidebarScrim) {
+      sidebarScrim.addEventListener("click", () => setDrawer(false));
+    }
+    if (sidebarCollapseBtn) {
+      sidebarCollapseBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-sidebar") === "collapsed" ? "expanded" : "collapsed";
+        if (next === "collapsed") {
+          document.documentElement.setAttribute("data-sidebar", "collapsed");
+          localStorage.setItem("hc-sidebar", "collapsed");
+        } else {
+          document.documentElement.removeAttribute("data-sidebar");
+          localStorage.setItem("hc-sidebar", "expanded");
+        }
+      });
+    }
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 960 && appSidebar.classList.contains("is-open")) {
+        setDrawer(false);
+      }
+    }, { passive: true });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && appSidebar.classList.contains("is-open")) {
+        setDrawer(false);
+      }
+    });
+  }
+
+  // Gliding 2px underline indicator for Workspace Tabs & CRM Filter Tabs
+  document.querySelectorAll(".ws-tabs, .crm-underline-tabs").forEach((bar) => {
+    const items = Array.from(bar.querySelectorAll("a, button"));
+    if (items.length < 2) return;
+    const glider = document.createElement("span");
+    glider.className = "ws-tab-glider";
+    glider.setAttribute("aria-hidden", "true");
+    bar.appendChild(glider);
+    bar.classList.add("has-underline-glider");
+
+    const moveTo = (el) => {
+      if (!el || !el.offsetWidth) {
+        glider.style.opacity = "0";
+        return;
+      }
+      const pad = 6;
+      glider.style.width = `${Math.max(12, el.offsetWidth - pad * 2)}px`;
+      glider.style.transform = `translateX(${el.offsetLeft + pad}px)`;
+      glider.style.opacity = "1";
+    };
+
+    const syncActive = () => {
+      const active = bar.querySelector(".active") || items[0];
+      moveTo(active);
+    };
+
+    items.forEach((el) => {
+      el.addEventListener("mouseenter", () => moveTo(el));
+      el.addEventListener("click", () => requestAnimationFrame(syncActive));
+    });
+    bar.addEventListener("mouseleave", syncActive);
+    window.addEventListener("resize", syncActive, { passive: true });
+    window.addEventListener("load", syncActive);
+    requestAnimationFrame(syncActive);
+  });
+
+  // 20. Progressive-Disclosure Floating Chore Overview Popover (Conceptzilla 15.6s–17.5s)
+  const peekModal = document.getElementById("chorePeekModal");
+  const peekCard = document.getElementById("chorePeekCard");
+  const peekExpandBtn = document.getElementById("peekExpandBtn");
+  const peekCloseBtn = document.getElementById("peekCloseBtn");
+  const peekDetails = document.getElementById("peekDetails");
+
+  if (peekModal && peekCard) {
+    const peekAvatar = document.getElementById("peekAvatar");
+    const peekName = document.getElementById("peekName");
+    const peekMember = document.getElementById("peekMember");
+    const peekStatus = document.getElementById("peekStatus");
+    const peekDesc = document.getElementById("peekDesc");
+    const peekNext = document.getElementById("peekNext");
+    const peekCompleted = document.getElementById("peekCompleted");
+    const peekDetailLink = document.getElementById("peekDetailLink");
+    const peekCompleteForm = document.getElementById("peekCompleteForm");
+
+    let peekReturnFocus = null;
+    const isPeekOpen = () => peekModal.getAttribute("data-open") === "true";
+
+    const closePeek = () => {
+      peekModal.setAttribute("data-open", "false");
+      peekModal.setAttribute("inert", "");
+      peekCard.classList.remove("is-expanded");
+      if (peekExpandBtn) peekExpandBtn.setAttribute("aria-expanded", "false");
+      if (peekReturnFocus && typeof peekReturnFocus.focus === "function") {
+        peekReturnFocus.focus();
+        peekReturnFocus = null;
+      }
+    };
+
+    const openPeek = (host, triggerEl) => {
+      if (!host) return;
+      peekReturnFocus = triggerEl || document.activeElement;
+      if (peekAvatar) peekAvatar.textContent = host.getAttribute("data-preview-initial") || "?";
+      if (peekName) peekName.textContent = host.getAttribute("data-preview-name") || "Chore";
+      if (peekMember) peekMember.textContent = `Assigned to ${host.getAttribute("data-preview-member") || "—"}`;
+      if (peekStatus) {
+        const key = host.getAttribute("data-preview-status-key") || "pending";
+        peekStatus.textContent = host.getAttribute("data-preview-status") || "Pending";
+        peekStatus.className = `status ${key}`;
+      }
+      if (peekDesc) peekDesc.textContent = host.getAttribute("data-preview-desc") || "—";
+      if (peekNext) peekNext.textContent = host.getAttribute("data-preview-next") || "—";
+      if (peekCompleted) peekCompleted.textContent = host.getAttribute("data-preview-completed") || "—";
+      if (peekDetailLink) peekDetailLink.setAttribute("href", host.getAttribute("data-preview-detail-url") || "#");
+      const completeUrl = host.getAttribute("data-preview-complete-url") || "";
+      if (peekCompleteForm) {
+        if (completeUrl) {
+          peekCompleteForm.setAttribute("action", completeUrl);
+          peekCompleteForm.hidden = false;
+        } else {
+          peekCompleteForm.hidden = true;
+        }
+      }
+      peekCard.classList.remove("is-expanded");
+      if (peekExpandBtn) peekExpandBtn.setAttribute("aria-expanded", "false");
+      peekModal.removeAttribute("inert");
+      peekModal.setAttribute("data-open", "true");
+      requestAnimationFrame(() => {
+        if (peekCloseBtn) peekCloseBtn.focus();
+      });
+    };
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-open-preview]");
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPeek(btn.closest("[data-preview-name]"), btn);
+    });
+
+    if (peekExpandBtn && peekDetails) {
+      peekExpandBtn.addEventListener("click", () => {
+        const expanding = !peekCard.classList.contains("is-expanded");
+        peekCard.classList.toggle("is-expanded", expanding);
+        peekExpandBtn.setAttribute("aria-expanded", String(expanding));
+      });
+    }
+    if (peekCloseBtn) peekCloseBtn.addEventListener("click", closePeek);
+    peekModal.addEventListener("click", (e) => {
+      if (e.target === peekModal) closePeek();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isPeekOpen()) closePeek();
+    });
+  }
+
+  // 21. Command Palette Modal (Ctrl+K / Cmd+K / Sidebar Search)
+  const cmdModal = document.getElementById("cmdModal");
+  const cmdInput = document.getElementById("cmdInput");
+  const cmdList = document.getElementById("cmdList");
+  const cmdEmpty = document.getElementById("cmdEmpty");
+
+  if (cmdModal && cmdInput && cmdList) {
+    const cmdItems = Array.from(cmdList.querySelectorAll(".cmd-item"));
+    let selectedIdx = 0;
+
+    const getVisible = () => cmdItems.filter((i) => !i.hidden);
+
+    const highlightCmd = (idx) => {
+      const visible = getVisible();
+      visible.forEach((el, i) => el.classList.toggle("is-selected", i === idx));
+      selectedIdx = idx;
+    };
+
+    const filterCmd = () => {
+      const q = cmdInput.value.trim().toLowerCase();
+      let count = 0;
+      cmdItems.forEach((item) => {
+        const hay = `${item.textContent} ${item.getAttribute("data-cmd-keywords") || ""}`.toLowerCase();
+        const show = !q || hay.includes(q);
+        item.hidden = !show;
+        if (show) count += 1;
+      });
+      if (cmdEmpty) cmdEmpty.hidden = count > 0;
+      highlightCmd(0);
+    };
+
+    let cmdReturnFocus = null;
+
+    const openCmd = () => {
+      cmdReturnFocus = document.activeElement;
+      cmdModal.hidden = false;
+      cmdInput.value = "";
+      filterCmd();
+      cmdInput.focus();
+    };
+
+    const closeCmd = () => {
+      cmdModal.hidden = true;
+      if (cmdReturnFocus && typeof cmdReturnFocus.focus === "function") {
+        cmdReturnFocus.focus();
+        cmdReturnFocus = null;
+      }
+    };
+
+    document.querySelectorAll("[data-open-cmd]").forEach((trigger) => {
+      trigger.addEventListener("click", openCmd);
+    });
+
+    cmdInput.addEventListener("input", filterCmd);
+
+    cmdItems.forEach((item) => {
+      if (item.getAttribute("data-cmd-action") === "toggle-theme") {
+        item.addEventListener("click", () => {
+          closeCmd();
+          const cur = document.documentElement.getAttribute("data-theme") || "light";
+          applyTheme(cur === "dark" ? "light" : "dark", true, true);
+        });
+      }
+    });
+
+    cmdModal.addEventListener("click", (e) => {
+      if (e.target === cmdModal) closeCmd();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (cmdModal.hidden) openCmd();
+        else closeCmd();
+        return;
+      }
+      if (cmdModal.hidden) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeCmd();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const vis = getVisible();
+        if (!vis.length) return;
+        const delta = e.key === "ArrowDown" ? 1 : -1;
+        highlightCmd((selectedIdx + delta + vis.length) % vis.length);
+      } else if (e.key === "Enter") {
+        const vis = getVisible();
+        const active = vis[selectedIdx];
+        if (active) {
+          e.preventDefault();
+          active.click();
+        }
+      }
+    });
+  }
 })();

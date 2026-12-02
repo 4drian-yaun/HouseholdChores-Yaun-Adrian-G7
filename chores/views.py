@@ -45,6 +45,8 @@ class ChoreListView(HouseholdContextMixin, TemplateView):
         chores = list(household.chores.all())
         for chore in chores:
             chore.current = current.get(chore.id)
+            if chore.current:
+                chore.current.is_mine = chore.current.member_id == self.request.membership.id
             if chore.is_active and chore.current and members:
                 chore.next_member = next_in_rotation(chore.current.member, members, chore)
             else:
