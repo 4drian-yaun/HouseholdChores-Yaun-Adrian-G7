@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.auth.views import LoginView, PasswordChangeView
+from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, FormView, UpdateView
@@ -43,6 +43,15 @@ class CustomLoginView(LoginView):
     def form_invalid(self, form):
         messages.error(self.request, "Login failed. Check your username and password.")
         return super().form_invalid(form)
+
+
+class CustomLogoutView(LogoutView):
+    def post(self, request, *args, **kwargs):
+        was_authenticated = request.user.is_authenticated
+        response = super().post(request, *args, **kwargs)
+        if was_authenticated:
+            messages.success(request, "You have been logged out.")
+        return response
 
 
 class ProfileView(LoginRequiredMixin, UpdateView):

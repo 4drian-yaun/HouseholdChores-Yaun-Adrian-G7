@@ -382,10 +382,16 @@
 
   // 8. Prevent accidental double-submits on POST forms
   document.querySelectorAll('form[method="post"]').forEach((form) => {
-    form.addEventListener("submit", () => {
+    form.addEventListener("submit", (e) => {
+      if (form.dataset.submitted === "true") {
+        e.preventDefault();
+        return;
+      }
+      form.dataset.submitted = "true";
       const submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn && !submitBtn.disabled) {
         submitBtn.classList.add("is-submitting");
+        submitBtn.disabled = true;
       }
     });
   });
@@ -1503,6 +1509,14 @@
     document.body.classList.remove("is-navigating");
     if (pageSkeleton) pageSkeleton.hidden = true;
     if (pageContent) pageContent.hidden = false;
+    document.querySelectorAll('form[method="post"]').forEach((form) => {
+      delete form.dataset.submitted;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove("is-submitting");
+      }
+    });
   };
 
   window.addEventListener("pageshow", resetSkeleton);
