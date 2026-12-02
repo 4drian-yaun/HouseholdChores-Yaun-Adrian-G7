@@ -38,6 +38,10 @@ def create_household(user, name):
 @transaction.atomic
 def add_member(household, display_name, user, role=HouseholdMember.Role.MEMBER):
     Household.objects.select_for_update().get(pk=household.pk)
+    if role == HouseholdMember.Role.ADMIN and user is None:
+        raise MemberError("A member must have a linked user account to be a Household Admin.")
+    if user is not None and HouseholdMember.objects.filter(user=user, is_active=True).exists():
+        raise MemberError("That account is already linked to an active member profile.")
     member = HouseholdMember.objects.create(
         household=household,
         user=user,
@@ -52,6 +56,16 @@ def add_member(household, display_name, user, role=HouseholdMember.Role.MEMBER):
 @transaction.atomic
 def update_member(member, display_name, user, role=None):
     Household.objects.select_for_update().get(pk=member.household_id)
+    effective_role = role if role is not None else member.role
+    if effective_role == HouseholdMember.Role.ADMIN and user is None:
+        raise MemberError("A member must have a linked user account to be a Household Admin.")
+    if (
+        user is not None
+        and HouseholdMember.objects.filter(user=user, is_active=True)
+        .exclude(pk=member.pk)
+        .exists()
+    ):
+        raise MemberError("That account is already linked to an active member profile.")
     member.display_name = display_name
     member.user = user
     if role is not None:
@@ -70,16 +84,21 @@ def update_member(member, display_name, user, role=None):
 
 @transaction.atomic
 def move_member(member, direction):
+    Household.objects.select_for_update().get(pk=member.household_id)
     members = list(member.household.members.filter(is_active=True).order_by("rotation_order"))
-    index = [m.id for m in members].index(member.id)
+    ids = [m.id for m in members]
+    if member.id not in ids:
+        return False
+    index = ids.index(member.id)
     target = index - 1 if direction == "up" else index + 1
     if target < 0 or target >= len(members):
         return False
     other = members[target]
-    first, second = member.rotation_order, other.rotation_order
-    HouseholdMember.objects.filter(pk=member.pk).update(rotation_order=None)
+    current_member = members[index]
+    first, second = current_member.rotation_order, other.rotation_order
+    HouseholdMember.objects.filter(pk=current_member.pk).update(rotation_order=None)
     HouseholdMember.objects.filter(pk=other.pk).update(rotation_order=first)
-    HouseholdMember.objects.filter(pk=member.pk).update(rotation_order=second)
+    HouseholdMember.objects.filter(pk=current_member.pk).update(rotation_order=second)
     return True
 
 

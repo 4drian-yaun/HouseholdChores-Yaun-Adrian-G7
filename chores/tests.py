@@ -2,9 +2,11 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.db import IntegrityError, connection, transaction
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.views.defaults import server_error
 
 from accounts.models import CustomUser
 from households.models import HouseholdMember
@@ -456,3 +458,243 @@ class ChoreManagementTests(Base):
         self.client.force_login(stranger)
         blocked = self.client.get(reverse("chore_detail", args=[chore.pk]))
         self.assertEqual(blocked.status_code, 404)
+
+
+class CoreFeatureHardeningTests(Base):
+    def test_create_chore_valid_input_redirects_and_creates_assignment(self):
+        self.client.force_login(self.boss)
+        with at(MONDAY):
+            response = self.client.post(
+                reverse("chore_add"),
+                {"name": "Wash dishes", "description": "Rinse and dry before bedtime"},
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse("chore_list"))
+        chore = Chore.objects.get(household=self.household, name="Wash dishes")
+        self.assertEqual(chore.description, "Rinse and dry before bedtime")
+        self.assertTrue(Assignment.objects.filter(chore=chore, week_start_date=MONDAY).exists())
+
+    def test_create_chore_blank_and_whitespace_rejected(self):
+        self.client.force_login(self.boss)
+        with at(MONDAY):
+            response = self.client.post(
+                reverse("chore_add"), {"name": "   ", "description": "Ignored"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Chore not saved")
+        self.assertEqual(Chore.objects.filter(household=self.household).count(), 0)
+
+    def test_create_chore_exceeds_max_length_rejected(self):
+        self.client.force_login(self.boss)
+        with at(MONDAY):
+            response = self.client.post(
+                reverse("chore_add"), {"name": "X" * 105, "description": ""}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "at most 100")
+        self.assertEqual(Chore.objects.filter(household=self.household).count(), 0)
+
+    def test_duplicate_active_chore_case_insensitive_blocked_by_db(self):
+        with at(MONDAY):
+            self.chore("Take out trash")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Chore.objects.create(household=self.household, name="take out trash")
+
+    def test_all_core_chore_views_require_login(self):
+        with at(MONDAY):
+            chore = self.chore("Sweep patio")
+            assignment = self.assignment(chore)
+        urls = [
+            reverse("chore_list"),
+            reverse("chore_add"),
+            reverse("chore_detail", args=[chore.pk]),
+            reverse("chore_edit", args=[chore.pk]),
+            reverse("chore_retire", args=[chore.pk]),
+            reverse("assignment_complete", args=[assignment.pk]),
+            reverse("history"),
+            reverse("analytics"),
+        ]
+        for url in urls:
+            response = self.client.get(url)
+            self.assertRedirects(response, f"{reverse('login')}?next={url}")
+
+    def test_member_role_blocked_on_admin_chore_post_actions(self):
+        with at(MONDAY):
+            chore = self.chore("Clean kitchen")
+        self.client.force_login(self.ana)
+        with at(MONDAY):
+            add_resp = self.client.post(
+                reverse("chore_add"), {"name": "Unauthorized Chore", "description": ""}, follow=True
+            )
+            edit_resp = self.client.post(
+                reverse("chore_edit", args=[chore.pk]),
+                {"name": "Tampered", "description": ""},
+                follow=True,
+            )
+            retire_resp = self.client.post(
+                reverse("chore_retire", args=[chore.pk]), follow=True
+            )
+        self.assertContains(add_resp, "Only a Household Admin")
+        self.assertContains(edit_resp, "Only a Household Admin")
+        self.assertContains(retire_resp, "Only a Household Admin")
+        self.assertFalse(Chore.objects.filter(name="Unauthorized Chore").exists())
+        chore.refresh_from_db()
+        self.assertEqual(chore.name, "Clean kitchen")
+        self.assertTrue(chore.is_active)
+
+    def test_cannot_access_or_mutate_other_households_chore_by_id(self):
+        outsider = make_user("rival_admin")
+        rival_house = create_household(outsider, "Rival House")
+        with at(MONDAY):
+            rival_chore = create_chore(rival_house, "Rival Trash", "")
+            rival_assignment = Assignment.objects.get(chore=rival_chore, week_start_date=MONDAY)
+        self.client.force_login(self.boss)
+        with at(MONDAY):
+            self.assertEqual(self.client.get(reverse("chore_detail", args=[rival_chore.pk])).status_code, 404)
+            self.assertEqual(self.client.get(reverse("chore_edit", args=[rival_chore.pk])).status_code, 404)
+            self.assertEqual(
+                self.client.post(
+                    reverse("chore_edit", args=[rival_chore.pk]),
+                    {"name": "Hijacked", "description": ""},
+                ).status_code,
+                404,
+            )
+            self.assertEqual(self.client.get(reverse("chore_retire", args=[rival_chore.pk])).status_code, 404)
+            self.assertEqual(self.client.post(reverse("chore_retire", args=[rival_chore.pk])).status_code, 404)
+            self.assertEqual(
+                self.client.post(reverse("assignment_complete", args=[rival_assignment.pk])).status_code,
+                404,
+            )
+        rival_chore.refresh_from_db()
+        rival_assignment.refresh_from_db()
+        self.assertEqual(rival_chore.name, "Rival Trash")
+        self.assertTrue(rival_chore.is_active)
+        self.assertEqual(rival_assignment.status, Assignment.Status.PENDING)
+
+    def test_member_cannot_complete_other_members_chore_via_post(self):
+        with at(MONDAY):
+            chore = self.chore("Clean fridge")
+            assignment = self.assignment(chore)
+            Assignment.objects.filter(pk=assignment.pk).update(member=self.boss_member)
+        self.client.force_login(self.ana)
+        with at(MONDAY):
+            response = self.client.post(
+                reverse("assignment_complete", args=[assignment.pk]), follow=True
+            )
+        self.assertContains(response, "You can only complete chores assigned to you.")
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.status, Assignment.Status.PENDING)
+
+    def test_csrf_enforced_on_core_post_actions(self):
+        with at(MONDAY):
+            chore = self.chore("Water plants")
+            assignment = self.assignment(chore)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.boss)
+        with at(MONDAY):
+            add_resp = csrf_client.post(reverse("chore_add"), {"name": "No CSRF", "description": ""})
+            done_resp = csrf_client.post(reverse("assignment_complete", args=[assignment.pk]))
+        self.assertEqual(add_resp.status_code, 403)
+        self.assertEqual(done_resp.status_code, 403)
+        self.assertFalse(Chore.objects.filter(name="No CSRF").exists())
+
+    def test_data_changing_endpoints_reject_get_requests(self):
+        with at(MONDAY):
+            chore = self.chore("Laundry")
+            assignment = self.assignment(chore)
+        self.client.force_login(self.boss)
+        self.assertEqual(
+            self.client.get(reverse("assignment_complete", args=[assignment.pk])).status_code, 405
+        )
+        self.assertEqual(self.client.get(reverse("household_create")).status_code, 405)
+        self.assertEqual(
+            self.client.get(reverse("member_move", args=[self.ana_member.pk, "up"])).status_code,
+            405,
+        )
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
+    def test_invalid_url_and_invalid_id_render_custom_404_page(self):
+        self.client.force_login(self.boss)
+        for path in ("/nonexistent-route/", "/chores/999999/", "/chores/999999/edit/"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 404)
+            self.assertContains(response, "Page not found", status_code=404)
+            self.assertNotContains(response, "Traceback", status_code=404)
+
+    def test_custom_500_error_page_renders_without_context(self):
+        request = RequestFactory().get("/trigger-500/")
+        response = server_error(request)
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b"Something went wrong", response.content)
+        self.assertNotIn(b"Traceback", response.content)
+
+    def test_retire_chore_requires_confirmation_get_does_not_retire(self):
+        with at(MONDAY):
+            chore = self.chore("Polish floor")
+        self.client.force_login(self.boss)
+        with at(MONDAY):
+            confirm_resp = self.client.get(reverse("chore_retire", args=[chore.pk]))
+            self.assertEqual(confirm_resp.status_code, 200)
+            self.assertContains(confirm_resp, "Yes, retire chore")
+            chore.refresh_from_db()
+            self.assertTrue(chore.is_active)
+
+            post_resp = self.client.post(reverse("chore_retire", args=[chore.pk]))
+            self.assertEqual(post_resp.status_code, 302)
+            chore.refresh_from_db()
+            self.assertFalse(chore.is_active)
+
+    def test_create_chore_atomic_rollback_on_assignment_failure(self):
+        with at(MONDAY):
+            with patch(
+                "chores.services.Assignment.objects.create",
+                side_effect=RuntimeError("Simulated DB failure"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    create_chore(self.household, "Atomic Test Chore", "")
+        self.assertFalse(Chore.objects.filter(name="Atomic Test Chore").exists())
+
+    def test_chore_detail_and_list_avoid_n_plus_one_queries(self):
+        with at(MONDAY):
+            first_chore = self.chore("Chore 0")
+            self.chore("Chore 1")
+        with at(MONDAY + timedelta(weeks=1)):
+            sync_household(self.household)
+        self.client.force_login(self.boss)
+        with at(MONDAY + timedelta(weeks=1)):
+            with CaptureQueriesContext(connection) as base_list:
+                self.assertEqual(self.client.get(reverse("chore_list")).status_code, 200)
+            with CaptureQueriesContext(connection) as base_detail:
+                self.assertEqual(
+                    self.client.get(reverse("chore_detail", args=[first_chore.pk])).status_code, 200
+                )
+
+        # Add 6 more chores and 4 more weeks of history; query counts must stay O(1)
+        with at(MONDAY + timedelta(weeks=1)):
+            for i in range(2, 8):
+                self.chore(f"Chore {i}")
+        for weeks in range(2, 6):
+            with at(MONDAY + timedelta(weeks=weeks)):
+                sync_household(self.household)
+        with at(MONDAY + timedelta(weeks=5)):
+            with CaptureQueriesContext(connection) as grown_list:
+                self.assertEqual(self.client.get(reverse("chore_list")).status_code, 200)
+            with CaptureQueriesContext(connection) as grown_detail:
+                self.assertEqual(
+                    self.client.get(reverse("chore_detail", args=[first_chore.pk])).status_code, 200
+                )
+
+        self.assertEqual(len(grown_list), len(base_list))
+        self.assertEqual(len(grown_detail), len(base_detail))
+
+    def test_xss_payload_in_chore_name_and_description_is_escaped(self):
+        payload = "<script>alert('xss')</script>"
+        self.client.force_login(self.boss)
+        with at(MONDAY):
+            self.client.post(reverse("chore_add"), {"name": payload, "description": payload})
+            chore = Chore.objects.get(household=self.household)
+            response = self.client.get(reverse("chore_detail", args=[chore.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, payload)
+        self.assertContains(response, "&lt;script&gt;")

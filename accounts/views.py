@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.auth.views import LoginView, PasswordChangeView
+from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, FormView, UpdateView
@@ -45,6 +45,15 @@ class CustomLoginView(LoginView):
         return super().form_invalid(form)
 
 
+class CustomLogoutView(LogoutView):
+    def post(self, request, *args, **kwargs):
+        was_authenticated = request.user.is_authenticated
+        response = super().post(request, *args, **kwargs)
+        if was_authenticated:
+            messages.success(request, "You have been logged out.")
+        return response
+
+
 class ProfileView(LoginRequiredMixin, UpdateView):
     form_class = ProfileForm
     template_name = "accounts/profile.html"
@@ -66,10 +75,17 @@ class ProfileView(LoginRequiredMixin, UpdateView):
         my_stats = None
         recent_done = []
         if membership:
+            from django.db.models import Count, Q
+
             mine = Assignment.objects.filter(member=membership)
-            done = mine.filter(status=Assignment.Status.COMPLETED).count()
-            missed = mine.filter(status=Assignment.Status.MISSED).count()
-            pending = mine.filter(status=Assignment.Status.PENDING).count()
+            counts = mine.aggregate(
+                done=Count("id", filter=Q(status=Assignment.Status.COMPLETED)),
+                missed=Count("id", filter=Q(status=Assignment.Status.MISSED)),
+                pending=Count("id", filter=Q(status=Assignment.Status.PENDING)),
+            )
+            done = counts["done"]
+            missed = counts["missed"]
+            pending = counts["pending"]
             closed = done + missed
             rate = round(done * 100 / closed) if closed else 0
             active_members = HouseholdMember.objects.filter(
