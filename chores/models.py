@@ -3,6 +3,7 @@ import datetime
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q, Value
+from django.db.models.functions import Lower
 
 from households.models import Household, HouseholdMember
 
@@ -18,11 +19,22 @@ class Chore(models.Model):
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(
-                fields=["household", "name"],
+                "household",
+                Lower("name"),
                 condition=Q(is_active=True),
                 name="unique_active_chore_name_per_household",
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        if not (self.name or "").strip():
+            raise ValidationError({"name": "Chore name is required."})
+
+    def save(self, *args, **kwargs):
+        self.name = (self.name or "").strip()
+        self.description = (self.description or "").strip()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

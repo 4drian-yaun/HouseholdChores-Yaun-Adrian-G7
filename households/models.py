@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 
@@ -11,6 +12,15 @@ class Household(models.Model):
         related_name="households_created",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        super().clean()
+        if not (self.name or "").strip():
+            raise ValidationError({"name": "A household must have a name."})
+
+    def save(self, *args, **kwargs):
+        self.name = (self.name or "").strip()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -55,7 +65,24 @@ class HouseholdMember(models.Model):
                 condition=Q(role__in=["ADMIN", "MEMBER"]),
                 name="member_role_valid",
             ),
+            models.CheckConstraint(
+                condition=Q(is_active=False) | ~Q(role="ADMIN") | Q(user__isnull=False),
+                name="active_admin_requires_user",
+            ),
         ]
+
+    def clean(self):
+        super().clean()
+        if not (self.display_name or "").strip():
+            raise ValidationError({"display_name": "Display name is required."})
+        if self.is_active and self.role == self.Role.ADMIN and self.user_id is None:
+            raise ValidationError(
+                {"role": "A member must have a linked user account to be a Household Admin."}
+            )
+
+    def save(self, *args, **kwargs):
+        self.display_name = (self.display_name or "").strip()
+        super().save(*args, **kwargs)
 
     @property
     def has_account(self):
