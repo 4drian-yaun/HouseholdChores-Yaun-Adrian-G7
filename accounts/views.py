@@ -66,10 +66,17 @@ class ProfileView(LoginRequiredMixin, UpdateView):
         my_stats = None
         recent_done = []
         if membership:
+            from django.db.models import Count, Q
+
             mine = Assignment.objects.filter(member=membership)
-            done = mine.filter(status=Assignment.Status.COMPLETED).count()
-            missed = mine.filter(status=Assignment.Status.MISSED).count()
-            pending = mine.filter(status=Assignment.Status.PENDING).count()
+            counts = mine.aggregate(
+                done=Count("id", filter=Q(status=Assignment.Status.COMPLETED)),
+                missed=Count("id", filter=Q(status=Assignment.Status.MISSED)),
+                pending=Count("id", filter=Q(status=Assignment.Status.PENDING)),
+            )
+            done = counts["done"]
+            missed = counts["missed"]
+            pending = counts["pending"]
             closed = done + missed
             rate = round(done * 100 / closed) if closed else 0
             active_members = HouseholdMember.objects.filter(

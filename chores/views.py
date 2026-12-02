@@ -65,7 +65,7 @@ class ChoreDetailView(HouseholdContextMixin, TemplateView):
         week = current_week_start()
         assignments = list(
             chore.assignments.filter(member__is_active=True)
-            .select_related("member")
+            .select_related("chore", "member")
             .order_by("-week_start_date")
         )
         current = None
