@@ -15,7 +15,7 @@ class Household(models.Model):
 
     def clean(self):
         super().clean()
-        if not (self.name or "").strip():
+        if self.name and not self.name.strip():
             raise ValidationError({"name": "A household must have a name."})
 
     def save(self, *args, **kwargs):
@@ -73,7 +73,7 @@ class HouseholdMember(models.Model):
 
     def clean(self):
         super().clean()
-        if not (self.display_name or "").strip():
+        if self.display_name and not self.display_name.strip():
             raise ValidationError({"display_name": "Display name is required."})
         if self.is_active and self.role == self.Role.ADMIN and self.user_id is None:
             raise ValidationError(

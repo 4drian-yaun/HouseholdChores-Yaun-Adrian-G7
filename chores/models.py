@@ -28,7 +28,7 @@ class Chore(models.Model):
 
     def clean(self):
         super().clean()
-        if not (self.name or "").strip():
+        if self.name and not self.name.strip():
             raise ValidationError({"name": "Chore name is required."})
 
     def save(self, *args, **kwargs):
