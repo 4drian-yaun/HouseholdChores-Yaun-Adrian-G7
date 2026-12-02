@@ -315,41 +315,61 @@ def analytics(household):
     for row in weeks:
         row["total"] = row["done"] + row["missed"]
         row["rate"] = percent(row["done"], row["total"])
+        row["missed_rate"] = 100 - row["rate"] if row["total"] else 0
 
-    # Compute SVG smooth Bezier area & line chart coordinates (viewBox 520 x 170)
-    pad_l, pad_r, pad_t, pad_b = 34.0, 20.0, 18.0, 26.0
-    chart_w = 520.0 - pad_l - pad_r
-    chart_h = 170.0 - pad_t - pad_b
+    # Compute SVG smooth Bezier chart coordinates (viewBox 640 x 200)
+    pad_l, pad_r, pad_t, pad_b = 48.0, 28.0, 18.0, 34.0
+    chart_w = 640.0 - pad_l - pad_r
+    chart_h = 200.0 - pad_t - pad_b
     n_weeks = len(weeks)
     pts = []
+    missed_pts = []
     for idx, row in enumerate(weeks):
         if n_weeks == 1:
             x = pad_l + chart_w / 2
         else:
             x = pad_l + (chart_w * idx / (n_weeks - 1))
         y = pad_t + chart_h * (1 - row["rate"] / 100.0)
+        my = pad_t + chart_h * (1 - row["missed_rate"] / 100.0)
         row["svg_x"] = round(x, 1)
         row["svg_y"] = round(y, 1)
+        row["svg_missed_y"] = round(my, 1)
         pts.append((row["svg_x"], row["svg_y"]))
+        missed_pts.append((row["svg_x"], row["svg_missed_y"]))
 
-    baseline_y = round(pad_t + chart_h, 1)
-    trend_line_path = ""
-    trend_area_path = ""
-    if len(pts) == 1:
-        px, py = pts[0]
-        trend_line_path = f"M {pad_l} {py} L {520.0 - pad_r} {py}"
-        trend_area_path = f"M {pad_l} {baseline_y} L {pad_l} {py} L {520.0 - pad_r} {py} L {520.0 - pad_r} {baseline_y} Z"
-    elif len(pts) >= 2:
-        segs = [f"M {pts[0][0]} {pts[0][1]}"]
-        for i in range(1, len(pts)):
-            x0, y0 = pts[i - 1]
-            x1, y1 = pts[i]
+    def _bezier_path(points):
+        if not points:
+            return ""
+        if len(points) == 1:
+            _, py = points[0]
+            return f"M {pad_l} {py} L {640.0 - pad_r} {py}"
+        segs = [f"M {points[0][0]} {points[0][1]}"]
+        for i in range(1, len(points)):
+            x0, y0 = points[i - 1]
+            x1, y1 = points[i]
             cx = round((x0 + x1) / 2, 1)
             segs.append(f"C {cx} {y0}, {cx} {y1}, {x1} {y1}")
-        trend_line_path = " ".join(segs)
+        return " ".join(segs)
+
+    baseline_y = round(pad_t + chart_h, 1)
+    trend_line_path = _bezier_path(pts)
+    missed_line_path = _bezier_path(missed_pts)
+    if len(pts) == 1:
+        _, py = pts[0]
+        trend_area_path = (
+            f"M {pad_l} {baseline_y} L {pad_l} {py} L {640.0 - pad_r} {py} L {640.0 - pad_r} {baseline_y} Z"
+        )
+    elif len(pts) >= 2:
         trend_area_path = (
             f"{trend_line_path} L {pts[-1][0]} {baseline_y} L {pts[0][0]} {baseline_y} Z"
         )
+    else:
+        trend_area_path = ""
+
+    latest_done_rate = weeks[-1]["rate"] if weeks else 0
+    latest_missed_rate = weeks[-1]["missed_rate"] if weeks else 0
+    latest_done_y = weeks[-1]["svg_y"] if weeks else baseline_y
+    latest_missed_y = weeks[-1]["svg_missed_y"] if weeks else baseline_y
 
     trend_delta = None
     if len(weeks) >= 2:
@@ -357,7 +377,7 @@ def analytics(household):
 
     perfect_weeks = sum(1 for w in weeks if w["total"] > 0 and w["missed"] == 0)
 
-    # Day-of-week completion rhythm from actual completed_at timestamps
+    # Day-of-week completion rhythm + cumulative Pareto overlay from actual completed_at timestamps
     day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     day_full = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     day_counts = [0] * 7
@@ -367,20 +387,42 @@ def analytics(household):
     for ts in completed_timestamps:
         day_counts[timezone.localtime(ts).weekday()] += 1
     max_day = max(day_counts, default=0)
-    weekdays = [
-        {
-            "short": day_names[i],
-            "full": day_full[i],
-            "count": day_counts[i],
-            "height": percent(day_counts[i], max_day) if max_day else 0,
-            "is_peak": max_day > 0 and day_counts[i] == max_day,
-        }
-        for i in range(7)
-    ]
+    total_ts = sum(day_counts)
+    cum = 0
+    pareto_pts = []
+    weekdays = []
+    for i in range(7):
+        cum += day_counts[i]
+        cum_pct = percent(cum, total_ts) if total_ts else 0
+        px = round(20.0 + i * (240.0 / 6.0), 1)
+        py = round(14.0 + (100 - cum_pct) * 0.90, 1)
+        pareto_pts.append((px, py))
+        weekdays.append(
+            {
+                "short": day_names[i],
+                "full": day_full[i],
+                "count": day_counts[i],
+                "height": percent(day_counts[i], max_day) if max_day else 0,
+                "cum_pct": cum_pct,
+                "px": px,
+                "py": py,
+                "is_peak": max_day > 0 and day_counts[i] == max_day,
+            }
+        )
+    rhythm_pareto_path = ""
+    if total_ts > 0:
+        rsegs = [f"M {pareto_pts[0][0]} {pareto_pts[0][1]}"]
+        for i in range(1, len(pareto_pts)):
+            x0, y0 = pareto_pts[i - 1]
+            x1, y1 = pareto_pts[i]
+            cx = round((x0 + x1) / 2, 1)
+            rsegs.append(f"C {cx} {y0}, {cx} {y1}, {x1} {y1}")
+        rhythm_pareto_path = " ".join(rsegs)
     peak_day = next((d["full"] for d in weekdays if d["is_peak"]), None)
 
     done_pct = percent(done, total)
     missed_pct = 100 - done_pct if total else 0
+    avg_rate_y = round(pad_t + chart_h * (1 - done_pct / 100.0), 1)
     week_count = closed.values("week_start_date").distinct().count()
     avg_per_week = round(total / week_count, 1) if week_count else 0
     top_members = [m["member__display_name"] for m in members if top_done > 0 and m["done"] == top_done]
@@ -401,13 +443,20 @@ def analytics(household):
         "total": total,
         "done_pct": done_pct,
         "missed_pct": missed_pct,
+        "avg_rate_y": avg_rate_y,
         "week_count": week_count,
         "avg_per_week": avg_per_week,
         "perfect_weeks": perfect_weeks,
         "trend_delta": trend_delta,
         "trend_line_path": trend_line_path,
         "trend_area_path": trend_area_path,
+        "missed_line_path": missed_line_path,
+        "latest_done_rate": latest_done_rate,
+        "latest_missed_rate": latest_missed_rate,
+        "latest_done_y": latest_done_y,
+        "latest_missed_y": latest_missed_y,
         "weekdays": weekdays,
+        "rhythm_pareto_path": rhythm_pareto_path,
         "peak_day": peak_day,
         "has_timestamps": max_day > 0,
         "top_members": top_members,

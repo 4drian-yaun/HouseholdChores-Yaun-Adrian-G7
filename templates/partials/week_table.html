@@ -1,9 +1,33 @@
 {% if overview.assignments %}
-<div class="progress-line">
-    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ overview.percent }}">
-        <span class="progress-fill" data-width="{{ overview.percent }}" style="width: {{ overview.percent }}%"></span>
+<div class="sypher-status-strip{% if is_archive %} is-archive{% endif %}">
+    {% if not is_archive %}
+    <div class="sypher-status-metrics">
+        <div class="sypher-metric">
+            <span class="sypher-metric-label">Completed</span>
+            <strong class="sypher-metric-val">{{ overview.done }} <small>{{ overview.percent }}%</small></strong>
+        </div>
+        <div class="sypher-metric">
+            <span class="sypher-metric-label">Pending</span>
+            <strong class="sypher-metric-val">{{ overview.pending }} <small>{% if overview.total %}{% widthratio overview.pending overview.total 100 %}%{% else %}0%{% endif %}</small></strong>
+        </div>
+        {% if overview.missed %}
+        <div class="sypher-metric">
+            <span class="sypher-metric-label">Missed</span>
+            <strong class="sypher-metric-val">{{ overview.missed }}</strong>
+        </div>
+        {% endif %}
+        <span class="sypher-metric-summary">{{ overview.done }} of {{ overview.total }} done</span>
     </div>
-    <strong class="progress-text">{{ overview.done }} of {{ overview.total }} done <span class="pct-pill {% if overview.percent >= 80 %}ok{% elif overview.percent >= 50 %}sun{% else %}warn{% endif %}">{{ overview.percent }}%</span></strong>
+    {% endif %}
+    <div class="sypher-ratio-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ overview.percent }}">
+        <span class="sypher-seg seg-done" data-width="{{ overview.percent }}" style="width: {{ overview.percent }}%"></span>
+        {% if not is_archive and overview.pending %}
+        <span class="sypher-seg seg-pending" style="width: {% widthratio overview.pending overview.total 100 %}%"></span>
+        {% endif %}
+        {% if overview.missed %}
+        <span class="sypher-seg seg-missed" style="width: {% widthratio overview.missed overview.total 100 %}%"></span>
+        {% endif %}
+    </div>
 </div>
 <div class="table-wrap">
     <table class="chore-table mobile-cards">
@@ -12,7 +36,19 @@
         </thead>
         <tbody>
             {% for a in overview.assignments %}
-            <tr class="chore-row{% if a.is_mine %} is-mine{% endif %}" data-mine="{% if a.is_mine %}true{% else %}false{% endif %}" data-status="{{ a.status|lower }}">
+            <tr class="chore-row{% if a.is_mine %} is-mine{% endif %}"
+                data-mine="{% if a.is_mine %}true{% else %}false{% endif %}"
+                data-status="{{ a.status|lower }}"
+                data-preview-name="{{ a.chore.name }}"
+                data-preview-desc="{{ a.chore.description|default:'Recurring weekly household chore.' }}"
+                data-preview-member="{{ a.member.display_name }}"
+                data-preview-initial="{{ a.member.display_name|slice:':1'|upper }}"
+                data-preview-status="{{ a.get_status_display }}"
+                data-preview-status-key="{{ a.status|lower }}"
+                data-preview-next="{% if a.next_member %}{{ a.next_member.display_name }}{% else %}—{% endif %}"
+                data-preview-completed="{% if a.completed_at %}{{ a.completed_at|date:'M d, Y · g:i A' }}{% else %}Not completed yet{% endif %}"
+                data-preview-detail-url="{% url 'chore_detail' a.chore.pk %}"
+                data-preview-complete-url="{% if a.can_complete %}{% url 'assignment_complete' a.pk %}{% endif %}">
                 <td class="cell-primary" data-label="Chore">
                     <a href="{% url 'chore_detail' a.chore.pk %}"><strong>{{ a.chore.name }}</strong></a>
                     {% if not a.chore.is_active %} <span class="tag">retired</span>{% endif %}
@@ -31,7 +67,10 @@
                 </td>
                 <td data-label="Status"><span class="status {{ a.status|lower }}">{{ a.get_status_display }}</span></td>
                 <td class="muted-cell" data-label="Completed">{% if a.completed_at %}{{ a.completed_at|date:"M d, g:i A" }}{% else %}&ndash;{% endif %}</td>
-                <td class="cell-action{% if not a.can_complete %} cell-empty-action{% endif %}">
+                <td class="cell-action cell-actions-row{% if not a.can_complete %} cell-empty-action{% endif %}">
+                    <button type="button" class="btn-sm ghost row-inspect-btn" data-open-preview title="Quick overview" aria-label="Quick overview for {{ a.chore.name }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                    </button>
                     {% if a.can_complete %}
                     <form method="post" action="{% url 'assignment_complete' a.pk %}" class="inline">
                         {% csrf_token %}

@@ -40,12 +40,24 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             1 for a in overview["assignments"] if a.is_mine and a.status == "COMPLETED"
         )
         my_next_chores = []
-        if members:
-            for a in overview["assignments"]:
-                if a.chore.is_active:
-                    nxt = next_in_rotation(a.member, members, a.chore)
-                    if nxt and nxt.id == membership.id:
-                        my_next_chores.append(a.chore)
+        for a in overview["assignments"]:
+            if members and a.chore.is_active:
+                nxt = next_in_rotation(a.member, members, a.chore)
+                a.next_member = nxt
+                if nxt and nxt.id == membership.id:
+                    my_next_chores.append(a.chore)
+            else:
+                a.next_member = None
+
+        pending_assignments = [
+            a for a in overview["assignments"] if a.status == "PENDING"
+        ]
+        done_assignments = [
+            a for a in overview["assignments"] if a.status == "COMPLETED"
+        ]
+        pending_pct = (
+            100 - overview["percent"] if overview["total"] else 0
+        )
 
         today_idx = timezone.localdate().weekday()
         day_labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -66,6 +78,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         context["my_pending_count"] = len(my_pending)
         context["my_done_count"] = my_done_count
         context["my_next_chores"] = my_next_chores
+        context["pending_assignments"] = pending_assignments
+        context["done_assignments"] = done_assignments
+        context["pending_pct"] = pending_pct
         context["week_days"] = week_days
         context["is_admin"] = membership.role == HouseholdMember.Role.ADMIN
         return context

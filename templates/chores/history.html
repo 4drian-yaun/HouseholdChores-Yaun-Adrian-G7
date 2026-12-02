@@ -6,11 +6,6 @@
         <h1>History</h1>
         <p class="muted">Past weeks are read-only logs of household assignments and completion times.</p>
     </div>
-    {% if weeks %}
-    <div class="head-actions">
-        <a class="btn-sm ghost" href="{% url 'analytics' %}">View analytics</a>
-    </div>
-    {% endif %}
 </div>
 
 {% if weeks %}
@@ -18,7 +13,7 @@
     <form method="get" class="filter-form filter-stacked" data-auto-submit>
         <div class="filter-group">
             <label for="week">Week</label>
-            <select name="week" id="week" data-searchable-select data-search-placeholder="Type or scroll weeks...">
+            <select name="week" id="week" data-searchable-select data-search-placeholder="Type or scroll weeks…">
                 {% for w in weeks %}
                 <option value="{{ w|date:'Y-m-d' }}" {% if w == selected %}selected{% endif %}>{{ w|date:"M d, Y" }}</option>
                 {% endfor %}
@@ -26,7 +21,7 @@
         </div>
         <div class="filter-group">
             <label for="member">Member</label>
-            <select name="member" id="member" data-searchable-select data-search-placeholder="Type or scroll members...">
+            <select name="member" id="member" data-searchable-select data-search-placeholder="Type or scroll members…">
                 <option value="">All members</option>
                 {% for m in members %}
                 <option value="{{ m.pk }}" {% if m.pk == selected_member %}selected{% endif %}>{{ m.display_name }}{% if not m.is_active %} (removed){% endif %}</option>
@@ -51,14 +46,14 @@
     <div class="history-summary">
         <div>
             <h2>Week of {{ overview.week_start|date:"M d" }} &ndash; {{ overview.week_end|date:"M d, Y" }}</h2>
-            <p class="card-sub">Read-only archived record</p>
+            <p class="card-sub">Read-only archived record &middot; {{ overview.percent }}% completion</p>
         </div>
         <div class="mini-stats">
             <span class="status completed">{{ overview.done }} completed</span>
             <span class="status missed">{{ overview.missed }} missed</span>
         </div>
     </div>
-    {% include "partials/week_table.html" %}
+    {% include "partials/week_table.html" with is_archive=True %}
 </section>
 {% else %}
 <section class="card analytics-empty animate-in">
