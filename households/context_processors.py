@@ -8,7 +8,11 @@ from .utils import get_membership
 
 def membership(request):
     if hasattr(request, "user") and request.user.is_authenticated:
-        member = get_membership(request.user)
+        member = (
+            request.membership
+            if hasattr(request, "membership")
+            else get_membership(request.user)
+        )
         is_admin = member is not None and member.role == HouseholdMember.Role.ADMIN
         nav_metrics = None
         if member is not None:

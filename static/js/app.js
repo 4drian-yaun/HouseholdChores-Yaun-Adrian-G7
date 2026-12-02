@@ -245,57 +245,6 @@
     }
   };
 
-  // Helper: interactive stagger dot grid (desktop mouse-only; disabled on touch/mobile)
-  const canUseKineticGrid = () =>
-    !prefersReducedMotion &&
-    window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-    window.innerWidth > 768;
-
-  const initKineticGrid = (gridEl, hostEl, colsDesktop, rowsDesktop) => {
-    if (!gridEl || !hostEl || !canUseKineticGrid()) return;
-    const cols = colsDesktop;
-    const rows = rowsDesktop;
-    gridEl.style.setProperty("--grid-cols", String(cols));
-    gridEl.style.setProperty("--grid-rows", String(rows));
-
-    const dots = [];
-    for (let i = 0; i < cols * rows; i += 1) {
-      const dot = document.createElement("span");
-      dot.className = "kinetic-dot";
-      gridEl.appendChild(dot);
-      dots.push(dot);
-    }
-
-    const triggerRipple = (originIdx) => {
-      const ox = originIdx % cols;
-      const oy = Math.floor(originIdx / cols);
-      dots.forEach((dot, idx) => {
-        const dist = Math.hypot((idx % cols) - ox, Math.floor(idx / cols) - oy);
-        if (dist > 4.2) return;
-        const delay = Math.round(dist * 46);
-        window.setTimeout(() => {
-          dot.classList.add("is-wave");
-          window.setTimeout(() => dot.classList.remove("is-wave"), 360);
-        }, delay);
-      });
-    };
-
-    let lastRipple = 0;
-    hostEl.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      const now = performance.now();
-      if (now - lastRipple < 170) return;
-      lastRipple = now;
-      const r = gridEl.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const col = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - r.left) / r.width) * cols)));
-      const row = Math.max(0, Math.min(rows - 1, Math.floor(((e.clientY - r.top) / r.height) * rows)));
-      triggerRipple(row * cols + col);
-    });
-
-    window.setTimeout(() => triggerRipple(Math.floor((rows * cols) / 2)), 260);
-  };
-
   // 4. Copy username callout button
   document.querySelectorAll(".copy-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -495,10 +444,16 @@
 
   // 8. Prevent accidental double-submits on POST forms
   document.querySelectorAll('form[method="post"]').forEach((form) => {
-    form.addEventListener("submit", () => {
+    form.addEventListener("submit", (e) => {
+      if (form.dataset.submitted === "true") {
+        e.preventDefault();
+        return;
+      }
+      form.dataset.submitted = "true";
       const submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn && !submitBtn.disabled) {
         submitBtn.classList.add("is-submitting");
+        submitBtn.disabled = true;
       }
     });
   });
@@ -1579,6 +1534,14 @@
     document.body.classList.remove("is-navigating");
     if (pageSkeleton) pageSkeleton.hidden = true;
     if (pageContent) pageContent.hidden = false;
+    document.querySelectorAll('form[method="post"]').forEach((form) => {
+      delete form.dataset.submitted;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove("is-submitting");
+      }
+    });
   };
 
   window.addEventListener("pageshow", resetSkeleton);

@@ -70,6 +70,19 @@ class RegistrationTests(TestCase):
         self.assertEqual(CustomUser.objects.count(), 1)
         self.assertContains(response, "already exists")
 
+    def test_invalid_contact_number_rejected_on_signup(self):
+        bad_chars = self.client.post(reverse("signup"), self.payload(contact_number="abc-1234567"))
+        self.assertContains(bad_chars, "Contact number may only contain")
+        self.assertEqual(CustomUser.objects.count(), 0)
+
+        too_short = self.client.post(reverse("signup"), self.payload(contact_number="12345"))
+        self.assertContains(too_short, "between 7 and 15 digits")
+        self.assertEqual(CustomUser.objects.count(), 0)
+
+        valid = self.client.post(reverse("signup"), self.payload(contact_number="+63 917 123 4567"))
+        self.assertEqual(valid.status_code, 302)
+        self.assertEqual(CustomUser.objects.count(), 1)
+
 
 class LoginLogoutTests(TestCase):
     def setUp(self):
@@ -89,8 +102,10 @@ class LoginLogoutTests(TestCase):
 
     def test_logout_ends_session(self):
         self.client.force_login(self.member)
-        response = self.client.post(reverse("logout"))
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+        response = self.client.post(reverse("logout"), follow=True)
         self.assertRedirects(response, reverse("login"))
+        self.assertContains(response, "You have been logged out.")
         self.assertNotIn("_auth_user_id", self.client.session)
 
 
@@ -208,6 +223,21 @@ class ProfileTests(TestCase):
         )
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("StrongPass123"))
+
+    def test_profile_rejects_invalid_contact_number(self):
+        response = self.client.post(
+            reverse("profile"),
+            {
+                "first_name": "Rm",
+                "last_name": "Mate",
+                "email": "roomie@example.com",
+                "contact_number": "not-a-phone",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Contact number may only contain")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.contact_number, "")
 
 
 class AccountDeleteTests(TestCase):

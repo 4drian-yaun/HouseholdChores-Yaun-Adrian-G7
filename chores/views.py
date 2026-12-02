@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.contrib import messages
+from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
@@ -67,7 +68,7 @@ class ChoreDetailView(HouseholdContextMixin, TemplateView):
         week = current_week_start()
         assignments = list(
             chore.assignments.filter(member__is_active=True)
-            .select_related("member")
+            .select_related("chore", "member")
             .order_by("-week_start_date")
         )
         current = None
@@ -115,9 +116,16 @@ class ChoreFormMixin(HouseholdContextMixin):
 
 class ChoreCreateView(ChoreFormMixin, FormView):
     def form_valid(self, form):
-        chore = create_chore(
-            self.request.household, form.cleaned_data["name"], form.cleaned_data["description"]
-        )
+        try:
+            chore = create_chore(
+                self.request.household, form.cleaned_data["name"], form.cleaned_data["description"]
+            )
+        except IntegrityError:
+            form.add_error("name", "An active chore with that name already exists.")
+            return self.form_invalid(form)
+        except ValueError as error:
+            messages.error(self.request, str(error))
+            return super().form_invalid(form)
         messages.success(self.request, f'"{chore.name}" was added and assigned for this week.')
         return super().form_valid(form)
 
@@ -143,7 +151,11 @@ class ChoreEditView(ChoreFormMixin, FormView):
         return kwargs
 
     def form_valid(self, form):
-        form.save()
+        try:
+            form.save()
+        except IntegrityError:
+            form.add_error("name", "An active chore with that name already exists.")
+            return self.form_invalid(form)
         messages.success(self.request, "Chore updated.")
         return super().form_valid(form)
 

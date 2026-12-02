@@ -58,8 +58,19 @@ def sync_household(household):
     if not members:
         return
     load = week_load(household, this_week)
-    for chore in household.chores.filter(is_active=True):
-        last = chore.assignments.select_related("member").order_by("-week_start_date").first()
+    active_chores = list(household.chores.filter(is_active=True))
+    if not active_chores:
+        return
+    latest_by_chore = {}
+    for assignment in (
+        Assignment.objects.filter(chore_id__in=[c.id for c in active_chores])
+        .select_related("member")
+        .order_by("chore_id", "-week_start_date")
+    ):
+        latest_by_chore.setdefault(assignment.chore_id, assignment)
+
+    for chore in active_chores:
+        last = latest_by_chore.get(chore.id)
         if last is None:
             member = least_loaded(members, load)
             Assignment.objects.get_or_create(
@@ -88,15 +99,20 @@ def sync_household(household):
 
 @transaction.atomic
 def create_chore(household, name, description):
+    Household.objects.select_for_update().get(pk=household.pk)
+    members = active_members(household)
+    if not members:
+        raise ValueError("Cannot create a chore in a household with no active members.")
     chore = Chore.objects.create(household=household, name=name, description=description)
     this_week = current_week_start()
-    member = least_loaded(active_members(household), week_load(household, this_week))
+    member = least_loaded(members, week_load(household, this_week))
     Assignment.objects.create(chore=chore, member=member, week_start_date=this_week)
     return chore
 
 
 @transaction.atomic
 def retire_chore(chore):
+    Household.objects.select_for_update().get(pk=chore.household_id)
     chore.is_active = False
     chore.save(update_fields=["is_active"])
     Assignment.objects.filter(
@@ -108,6 +124,7 @@ def retire_chore(chore):
 
 @transaction.atomic
 def on_member_joined(member):
+    Household.objects.select_for_update().get(pk=member.household_id)
     this_week = current_week_start()
     if Assignment.objects.filter(member=member, week_start_date=this_week).exists():
         return None
@@ -138,6 +155,7 @@ def on_member_joined(member):
 
 @transaction.atomic
 def reassign_pending(member):
+    Household.objects.select_for_update().get(pk=member.household_id)
     this_week = current_week_start()
     others = [m for m in active_members(member.household) if m.id != member.id]
     if not others:

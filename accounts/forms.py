@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 from .models import CustomUser
+from .validators import validate_contact_number
 
 
 class CustomUserCreationForm(UserCreationForm):
@@ -64,6 +65,23 @@ class CustomUserCreationForm(UserCreationForm):
             raise forms.ValidationError("An account with this email already exists.")
         return email
 
+    def clean_first_name(self):
+        value = self.cleaned_data["first_name"].strip()
+        if not value:
+            raise forms.ValidationError("First name is required.")
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data["last_name"].strip()
+        if not value:
+            raise forms.ValidationError("Last name is required.")
+        return value
+
+    def clean_contact_number(self):
+        value = (self.cleaned_data.get("contact_number") or "").strip()
+        validate_contact_number(value)
+        return value
+
 
 class CustomAuthenticationForm(AuthenticationForm):
     error_messages = {
@@ -120,6 +138,23 @@ class ProfileForm(forms.ModelForm):
         if CustomUser.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("An account with this email already exists.")
         return email
+
+    def clean_first_name(self):
+        value = self.cleaned_data["first_name"].strip()
+        if not value:
+            raise forms.ValidationError("First name is required.")
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data["last_name"].strip()
+        if not value:
+            raise forms.ValidationError("Last name is required.")
+        return value
+
+    def clean_contact_number(self):
+        value = (self.cleaned_data.get("contact_number") or "").strip()
+        validate_contact_number(value)
+        return value
 
 
 class AccountDeleteForm(forms.Form):

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -30,9 +31,14 @@ class CreateHouseholdView(LoginRequiredMixin, View):
             return redirect("dashboard")
         form = HouseholdForm(request.POST)
         if not form.is_valid():
-            messages.error(request, "Please enter a household name.")
+            error_msg = next(iter(form.errors.values()))[0] if form.errors else "Please enter a valid household name."
+            messages.error(request, error_msg)
             return redirect("dashboard")
-        household = create_household(request.user, form.cleaned_data["name"])
+        try:
+            household = create_household(request.user, form.cleaned_data["name"])
+        except IntegrityError:
+            messages.error(request, "You already belong to a household.")
+            return redirect("dashboard")
         messages.success(
             request, f'Household "{household.name}" created. Add your members and chores next.'
         )
@@ -134,12 +140,22 @@ class MemberFormMixin(HouseholdContextMixin):
 
 class MemberAddView(MemberFormMixin, FormView):
     def form_valid(self, form):
-        member, moved = add_member(
-            self.request.household,
-            form.cleaned_data["display_name"],
-            form.cleaned_data["username"],
-            form.cleaned_data["role"],
-        )
+        try:
+            member, moved = add_member(
+                self.request.household,
+                form.cleaned_data["display_name"],
+                form.cleaned_data["username"],
+                form.cleaned_data["role"],
+            )
+        except MemberError as error:
+            messages.error(self.request, str(error))
+            return super().form_invalid(form)
+        except IntegrityError:
+            messages.error(
+                self.request,
+                "Could not add member because that account is already linked to an active household.",
+            )
+            return super().form_invalid(form)
         messages.success(self.request, f"{member.display_name} was added to the household.")
         if moved:
             messages.info(
@@ -178,7 +194,13 @@ class MemberEditView(MemberFormMixin, FormView):
             )
         except MemberError as error:
             messages.error(self.request, str(error))
-            return self.form_invalid(form)
+            return super().form_invalid(form)
+        except IntegrityError:
+            messages.error(
+                self.request,
+                "Could not update member because that account is already linked to another active profile.",
+            )
+            return super().form_invalid(form)
         messages.success(self.request, "Member updated.")
         return super().form_valid(form)
 
@@ -208,7 +230,11 @@ class MemberMoveView(MemberActionMixin, View):
         member = self.get_member(pk)
         if direction not in ("up", "down"):
             raise Http404
-        move_member(member, direction)
+        moved = move_member(member, direction)
+        if moved:
+            messages.success(request, f"Updated rotation order for {member.display_name}.")
+        else:
+            messages.info(request, f"{member.display_name} is already at the edge of the rotation.")
         return redirect("member_list")
 
 
@@ -217,7 +243,19 @@ class MemberRemoveView(MemberActionMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["member"] = self.get_member(kwargs["pk"])
+        member = self.get_member(kwargs["pk"])
+        is_self = member.pk == self.request.membership.pk
+        is_sole_admin = (
+            member.role == HouseholdMember.Role.ADMIN
+            and not self.request.household.members.filter(
+                is_active=True, role=HouseholdMember.Role.ADMIN
+            )
+            .exclude(pk=member.pk)
+            .exists()
+        )
+        context["member"] = member
+        context["is_self"] = is_self
+        context["is_sole_admin"] = is_sole_admin
         return context
 
     def post(self, request, pk):

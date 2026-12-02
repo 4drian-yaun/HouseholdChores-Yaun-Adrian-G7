@@ -54,7 +54,7 @@ python manage.py runserver
 | Variable | Description | Default |
 | :--- | :--- | :--- |
 | `SECRET_KEY` | Django secret key | `django-insecure-change-me` |
-| `DEBUG` | Enable debug mode (`True` / `False`) | `True` |
+| `DEBUG` | Enable debug mode (`True` / `False`) | `False` |
 | `ALLOWED_HOSTS` | Comma-separated allowed hostnames | `localhost,127.0.0.1` |
 | `CSRF_TRUSTED_ORIGINS` | Comma-separated HTTPS origins (e.g. `https://your-app.onrender.com`) | *(auto-set on Render)* |
 | `USE_SQLITE` | Set `True` to run locally with SQLite instead of PostgreSQL | `False` |
@@ -98,12 +98,22 @@ Register-ScheduledTask -TaskName "HouseholdChoresWeeklyRotation" -Action $Action
 4. The Household Admin adds recurring weekly chores under **Chores**. New chores are assigned immediately and rotate every Monday.
 5. Members mark their chores complete during the week, browse read-only past logs in **History**, and review fairness metrics in **Analytics**.
 
-## Tests
+## Running Tests
 
-The test suite includes **84 automated tests** verifying authentication, household/member rules, database constraints, weekly rotation, completion tracking, history, and analytics (automatically uses SQLite during test runs):
+The automated test suite includes **108 Django tests** covering account registration, login/logout, profile & password rules, household/member constraints, role-based access control, cross-household ID isolation, CSRF & POST-only enforcement, custom 404/500 error pages, atomic transactions, N+1 query prevention, weekly rotation, completion tracking, history, and analytics. Test runs automatically use an in-memory SQLite database so no external PostgreSQL server is required.
 
 ```bash
+# Activate your virtual environment first (Windows PowerShell)
+.\venv\Scripts\Activate.ps1
+
+# Run the full test suite
 python manage.py test
+
+# Run with verbose per-test output
+python manage.py test --verbosity=2
+
+# Run only the core feature hardening tests
+python manage.py test chores.tests.CoreFeatureHardeningTests --verbosity=2
 ```
 
 ## Deployment (Render + Supabase)
