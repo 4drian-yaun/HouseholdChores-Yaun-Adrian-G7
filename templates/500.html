@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Server error (500) | HouseholdChores</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("hc-theme");
+                var theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                document.documentElement.setAttribute("data-theme", theme);
+            } catch (e) {}
+        })();
+    </script>
+    <style>
+        :root {
+            --bg: #f6f7f9;
+            --card: #ffffff;
+            --ink: #111827;
+            --ink-soft: #6b7280;
+            --line: #e5e7eb;
+            --brand: #1877f2;
+            --brand-dark: #1565c0;
+            --danger: #dc2626;
+            --danger-tint: rgba(220, 38, 38, 0.1);
+        }
+        [data-theme="dark"] {
+            --bg: #18191a;
+            --card: #242526;
+            --ink: #f3f4f6;
+            --ink-soft: #9ca3af;
+            --line: #3a3b3c;
+            --brand: #4e9af8;
+            --brand-dark: #3b82f6;
+            --danger: #f87171;
+            --danger-tint: rgba(248, 113, 113, 0.14);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            line-height: 1.5;
+        }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: var(--ink);
+            text-decoration: none;
+            margin-bottom: 20px;
+        }
+        .card {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 36px 28px;
+            text-align: center;
+            box-shadow: 0 8px 28px rgba(17, 24, 39, 0.08);
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: var(--danger);
+            background: var(--danger-tint);
+            margin-bottom: 14px;
+        }
+        h1 {
+            margin: 0 0 10px;
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        p {
+            margin: 0 0 24px;
+            color: var(--ink-soft);
+            font-size: 0.95rem;
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+            background: var(--brand);
+            color: #ffffff;
+        }
+        .btn:hover { background: var(--brand-dark); }
+        .btn-secondary {
+            background: transparent;
+            color: var(--ink);
+            border-color: var(--line);
+        }
+        .btn-secondary:hover { background: var(--line); }
+    </style>
+</head>
+<body>
+    <a class="brand" href="/">
+        <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="15" fill="#1877f2"/>
+            <path d="M 32 20.8 L 43.8 30.8 V 41.2 Q 43.8 43.6 41.4 43.6 H 22.6 Q 20.2 43.6 20.2 41.2 V 30.8 Z" fill="#ffffff"/>
+            <path d="M 26.8 35.3 L 30.5 38.9 L 37.6 31.4" fill="none" stroke="#1877f2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>HouseholdChores</span>
+    </a>
+    <main class="card" role="main">
+        <div class="badge">500 &middot; SERVER ERROR</div>
+        <h1>Something went wrong</h1>
+        <p>
+            An unexpected error occurred while processing your request. Your data is safe &mdash; please try again in a moment or return to your dashboard.
+        </p>
+        <div class="actions">
+            <a class="btn" href="/dashboard/">Go to Dashboard</a>
+            <a class="btn btn-secondary" href="/">Back to Home</a>
+        </div>
+    </main>
+</body>
+</html>
