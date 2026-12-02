@@ -4,108 +4,46 @@
 <div class="page-head animate-in">
     <div>
         <h1>Analytics</h1>
-        <p class="muted">All household progress, personal performance, fairness, and weekly trends in one place.</p>
+        <p class="muted">Completion trends, weekly rhythm, and household fairness.</p>
     </div>
+    {% if stats.has_data %}
     <div class="head-actions">
-        {% if stats.has_data %}
-        <span class="health-pill tone-{{ stats.health_tone }}">{{ stats.health_label }} &middot; {{ stats.done_pct }}%</span>
-        {% endif %}
-        <a class="btn-sm ghost" href="{% url 'history' %}">View history</a>
+        <span class="health-pill tone-{{ stats.health_tone }}">{{ stats.health_label }}</span>
     </div>
+    {% endif %}
 </div>
 
-<section class="card analytics-summary-card animate-in">
-    <div class="summary-grid">
-        <div class="summary-block">
-            <div class="summary-block-head">
-                <span class="summary-eyebrow">This week</span>
-                <span class="pct-pill {% if this_week.percent >= 80 %}ok{% elif this_week.percent >= 50 %}sun{% else %}warn{% endif %}">{{ this_week.percent }}%</span>
-            </div>
-            <div class="summary-metrics">
-                <div>
-                    <strong data-count="{{ this_week.done }}">{{ this_week.done }}</strong><span class="summary-denom">/{{ this_week.total }}</span>
-                    <small>Done this week</small>
-                </div>
-                <div>
-                    <strong data-count="{{ my_stats.pending }}">{{ my_stats.pending }}</strong>
-                    <small>Your pending</small>
-                </div>
-                <div>
-                    <strong data-count="{{ this_week.days_left }}">{{ this_week.days_left }}</strong>
-                    <small>Days left</small>
-                </div>
-            </div>
-            <div class="progress summary-progress" aria-hidden="true">
-                <span class="progress-fill" style="width: {{ this_week.percent }}%"></span>
-            </div>
-        </div>
-
-        <div class="summary-block">
-            <div class="summary-block-head">
-                <span class="summary-eyebrow">Your stats</span>
-                <span class="pct-pill {% if not my_stats.closed %}sun{% elif my_stats.rate >= 80 %}ok{% elif my_stats.rate >= 50 %}sun{% else %}warn{% endif %}">
-                    {% if my_stats.closed %}{{ my_stats.rate }}% reliability{% else %}New{% endif %}
-                </span>
-            </div>
-            <div class="summary-metrics">
-                <div>
-                    <strong data-count="{{ my_stats.done }}">{{ my_stats.done }}</strong>
-                    <small>Completed</small>
-                </div>
-                <div>
-                    <strong data-count="{{ my_stats.missed }}">{{ my_stats.missed }}</strong>
-                    <small>Missed</small>
-                </div>
-                <div>
-                    <strong>#{{ my_stats.rotation_order }}</strong><span class="summary-denom">/{{ member_count }}</span>
-                    <small>Rotation slot</small>
-                </div>
-            </div>
-        </div>
-
-        <div class="summary-block">
-            <div class="summary-block-head">
-                <span class="summary-eyebrow">Household totals</span>
-                {% if stats.trend_delta is not None %}
-                <span class="pct-pill {% if stats.trend_delta > 0 %}ok{% elif stats.trend_delta < 0 %}warn{% else %}sun{% endif %}">
-                    {% if stats.trend_delta > 0 %}&#8599; +{{ stats.trend_delta }}%{% elif stats.trend_delta < 0 %}&#8600; {{ stats.trend_delta }}%{% else %}&rarr; 0%{% endif %} vs last wk
-                </span>
-                {% else %}
-                <span class="pct-pill ok">{{ member_count }} members &middot; {{ chore_count }} chores</span>
-                {% endif %}
-            </div>
-            <div class="summary-metrics">
-                <div>
-                    <strong data-count="{{ stats.total }}">{{ stats.total }}</strong>
-                    <small>Closed ({{ stats.avg_per_week }}/wk)</small>
-                </div>
-                <div>
-                    <strong data-count="{{ stats.perfect_weeks }}">{{ stats.perfect_weeks }}</strong><span class="summary-denom">/{{ stats.week_count }}</span>
-                    <small>Perfect weeks</small>
-                </div>
-                <div>
-                    <strong>{% if stats.peak_day %}{{ stats.peak_day|slice:":3" }}{% else %}&ndash;{% endif %}</strong>
-                    <small>Peak day</small>
-                </div>
-            </div>
-        </div>
+<!-- Row 1: Clean 4-Metric Summary Strip -->
+<section class="an-kpi-bar animate-in" aria-label="Household summary metrics">
+    <div class="an-kpi-cell">
+        <span class="an-kpi-label">Completion rate</span>
+        <strong class="an-kpi-value">{% if stats.has_data %}<span data-count="{{ stats.done_pct }}">{{ stats.done_pct }}</span><span class="an-kpi-unit">%</span>{% else %}&ndash;{% endif %}</strong>
+        <span class="an-kpi-sub">{% if stats.has_data %}{{ stats.done }} of {{ stats.total }} closed chores{% else %}No closed chores yet{% endif %}</span>
     </div>
 
-    {% if stats.has_data %}
-    <div class="summary-footer">
-        <span><strong>Top contributor{% if stats.top_members|length > 1 %}s{% endif %}:</strong> {% if stats.top_members %}{{ stats.top_members|join:", " }}{% else %}&ndash;{% endif %}</span>
-        <span class="summary-dot" aria-hidden="true">&middot;</span>
-        <span><strong>Active household:</strong> {{ member_count }} member{% if member_count != 1 %}s{% endif %}, {{ chore_count }} chore{% if chore_count != 1 %}s{% endif %}</span>
-        <span class="summary-dot" aria-hidden="true">&middot;</span>
-        <span>
+    <div class="an-kpi-cell">
+        <span class="an-kpi-label">This week</span>
+        <strong class="an-kpi-value"><span data-count="{{ this_week.done }}">{{ this_week.done }}</span><span class="an-kpi-denom">/{{ this_week.total }}</span></strong>
+        <span class="an-kpi-sub">
             {% if current_pending %}
-                <a href="{% url 'dashboard' %}">{{ current_pending }} pending chore{% if current_pending != 1 %}s{% endif %} this week &rarr;</a>
+                <a class="an-kpi-link" href="{% url 'dashboard' %}">{{ current_pending }} pending</a> &middot; {{ this_week.days_left }}d left
             {% else %}
-                All chores caught up this week &#10003;
+                All done &middot; rotates Mon
             {% endif %}
         </span>
     </div>
-    {% endif %}
+
+    <div class="an-kpi-cell">
+        <span class="an-kpi-label">Perfect weeks</span>
+        <strong class="an-kpi-value">{% if stats.week_count %}<span data-count="{{ stats.perfect_weeks }}">{{ stats.perfect_weeks }}</span><span class="an-kpi-denom">/{{ stats.week_count }}</span>{% else %}&ndash;{% endif %}</strong>
+        <span class="an-kpi-sub">{% if stats.week_count %}Weeks with zero missed{% else %}Starts after week 1{% endif %}</span>
+    </div>
+
+    <div class="an-kpi-cell">
+        <span class="an-kpi-label">Peak day</span>
+        <strong class="an-kpi-value">{% if stats.peak_day %}{{ stats.peak_day|slice:":3" }}{% else %}&ndash;{% endif %}</strong>
+        <span class="an-kpi-sub">{% if stats.peak_day %}Most finished on {{ stats.peak_day }}{% else %}Awaiting completions{% endif %}</span>
+    </div>
 </section>
 
 {% if not stats.has_data %}
@@ -119,46 +57,43 @@
 </section>
 {% else %}
 
-<div class="grid-2 stagger">
-    <section class="card analytics-card animate-in">
-        <div class="card-head">
+<!-- Row 2: Primary Pair — Weekly Completion Trend + Completed vs. Missed -->
+<div class="an-primary-row">
+    <section class="card an-card an-trend-card animate-in">
+        <div class="an-card-head">
             <div>
                 <h2>Weekly completion trend</h2>
-                <p class="card-sub">Last {{ stats.weeks|length }} active week{% if stats.weeks|length != 1 %}s{% endif %} &middot; Hover any point for details</p>
+                <p class="card-sub">Last {{ stats.weeks|length }} closed week{% if stats.weeks|length != 1 %}s{% endif %}{% if stats.avg_per_week %} &middot; {{ stats.avg_per_week }} chores/wk{% endif %}</p>
             </div>
-            <div class="filter-pills" role="group" aria-label="Trend chart style" data-trend-mode>
+            <div class="filter-pills an-seg" role="group" aria-label="Trend chart style" data-trend-mode>
                 <button type="button" class="pill active" data-mode="area">Area</button>
                 <button type="button" class="pill" data-mode="bars">Bars</button>
             </div>
         </div>
 
-        <div class="trend-area-wrap" data-trend-panel="area">
-            <div class="trend-svg-stage" data-area-chart>
-                <svg class="trend-svg" viewBox="0 0 520 170" preserveAspectRatio="none" role="img" aria-label="Weekly completion trend area chart">
+        <div class="an-trend-stage" data-trend-panel="area">
+            <div class="trend-svg-stage an-svg-wrap" data-area-chart data-vb-w="640" data-vb-h="200">
+                <svg class="an-trend-svg" viewBox="0 0 640 200" role="img" aria-label="Weekly completion trend chart">
                     <defs>
                         <linearGradient id="hcTrendFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="var(--teal)" stop-opacity="0.32"/>
-                            <stop offset="100%" stop-color="var(--teal)" stop-opacity="0.01"/>
-                        </linearGradient>
-                        <linearGradient id="hcTrendStroke" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0%" stop-color="var(--teal)"/>
-                            <stop offset="100%" stop-color="var(--teal-2)"/>
+                            <stop offset="0%" stop-color="var(--teal)" stop-opacity="0.16"/>
+                            <stop offset="100%" stop-color="var(--teal)" stop-opacity="0.0"/>
                         </linearGradient>
                     </defs>
-                    <g class="trend-svg-grid">
-                        <line x1="34" y1="18" x2="500" y2="18"/>
-                        <line x1="34" y1="81" x2="500" y2="81"/>
-                        <line x1="34" y1="144" x2="500" y2="144"/>
+                    <g class="an-svg-grid">
+                        <line x1="48" y1="18" x2="612" y2="18"/>
+                        <line x1="48" y1="92" x2="612" y2="92"/>
+                        <line x1="48" y1="166" x2="612" y2="166"/>
                     </g>
-                    <g class="trend-svg-axis">
-                        <text x="26" y="22" text-anchor="end">100%</text>
-                        <text x="26" y="85" text-anchor="end">50%</text>
-                        <text x="26" y="148" text-anchor="end">0%</text>
+                    <g class="an-svg-axis">
+                        <text x="38" y="22" text-anchor="end">100%</text>
+                        <text x="38" y="96" text-anchor="end">50%</text>
+                        <text x="38" y="170" text-anchor="end">0%</text>
                     </g>
-                    <line class="trend-crosshair" x1="0" y1="18" x2="0" y2="144" data-area-crosshair/>
+                    <line class="trend-crosshair" x1="0" y1="18" x2="0" y2="166" data-area-crosshair/>
                     {% if stats.trend_area_path %}
                     <path class="trend-area-path" d="{{ stats.trend_area_path }}" fill="url(#hcTrendFill)"/>
-                    <path class="trend-line-path" d="{{ stats.trend_line_path }}" stroke="url(#hcTrendStroke)"/>
+                    <path class="trend-line-path an-trend-line" d="{{ stats.trend_line_path }}"/>
                     {% endif %}
                     {% for w in stats.weeks %}
                     <g class="trend-node" tabindex="0"
@@ -166,22 +101,29 @@
                        data-x="{{ w.svg_x }}"
                        data-y="{{ w.svg_y }}"
                        data-label="{{ w.week_start_date|date:'M d, Y' }}"
-                       data-detail="{{ w.done }} done &middot; {{ w.missed }} missed ({{ w.rate }}%)"
-                       data-rate="{{ w.rate }}%">
-                        <circle class="trend-node-halo" cx="{{ w.svg_x }}" cy="{{ w.svg_y }}" r="11"/>
-                        <circle class="trend-node-dot" cx="{{ w.svg_x }}" cy="{{ w.svg_y }}" r="5"/>
-                        <text class="trend-node-date" x="{{ w.svg_x }}" y="164" text-anchor="middle">{{ w.week_start_date|date:"M d" }}</text>
+                       data-done="{{ w.done }}"
+                       data-missed="{{ w.missed }}"
+                       data-rate="{{ w.rate }}%"
+                       data-missed-rate="{{ w.missed_rate }}%"
+                       data-detail="{{ w.done }} done &middot; {{ w.missed }} missed ({{ w.rate }}%)">
+                        <circle class="trend-node-halo" cx="{{ w.svg_x }}" cy="{{ w.svg_y }}" r="12"/>
+                        <circle class="trend-node-dot" cx="{{ w.svg_x }}" cy="{{ w.svg_y }}" r="4.2"/>
+                        <text class="trend-node-date" x="{{ w.svg_x }}" y="189" text-anchor="middle">{{ w.week_start_date|date:"M d" }}</text>
                     </g>
                     {% endfor %}
                 </svg>
-                <div class="area-tooltip" data-area-tooltip hidden>
-                    <strong data-at-title></strong>
-                    <span data-at-detail></span>
+                <div class="area-tooltip hero-glass-tooltip" data-area-tooltip hidden>
+                    <strong class="tt-date" data-at-title></strong>
+                    <div class="tt-rows">
+                        <div class="tt-row"><span><i class="ring-dot is-primary"></i>Completed</span><b data-at-done-val></b></div>
+                        <div class="tt-row"><span><i class="ring-dot is-missed"></i>Missed</span><b data-at-missed-val></b></div>
+                    </div>
+                    <span class="tt-sub" data-at-detail></span>
                 </div>
             </div>
         </div>
 
-        <div class="trend-wrap" data-trend-panel="bars" hidden>
+        <div class="trend-wrap an-bars-stage" data-trend-panel="bars" hidden>
             <div class="trend-grid" aria-hidden="true">
                 <span>100%</span>
                 <span>50%</span>
@@ -205,209 +147,192 @@
         </div>
     </section>
 
-    <section class="card analytics-card animate-in">
-        <div class="card-head">
+    <section class="card an-card an-donut-card animate-in">
+        <div class="an-card-head">
             <div>
                 <h2>Completed vs. missed</h2>
-                <p class="card-sub">Hover segments to inspect household breakdown</p>
+                <p class="card-sub">{{ stats.total }} closed assignment{% if stats.total != 1 %}s{% endif %}</p>
             </div>
         </div>
-        <div class="donut-layout" data-donut-group
+
+        <div class="an-donut-body" data-donut-group
              data-default-pct="{{ stats.done_pct }}%"
              data-default-label="Completed"
              data-done-pct="{{ stats.done_pct }}%"
-             data-done-label="Completed ({{ stats.done }})"
+             data-done-label="Completed"
              data-missed-pct="{{ stats.missed_pct }}%"
-             data-missed-label="Missed ({{ stats.missed }})">
-            <div class="donut-box" role="img" aria-label="{{ stats.done_pct }} percent completed, {{ stats.missed_pct }} percent missed">
+             data-missed-label="Missed">
+            <div class="an-donut-ring" role="img" aria-label="{{ stats.done_pct }} percent completed, {{ stats.missed_pct }} percent missed">
                 <svg class="donut-svg" viewBox="0 0 160 160">
-                    <defs>
-                        <linearGradient id="hcDonutGrad" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stop-color="var(--teal)"/>
-                            <stop offset="100%" stop-color="var(--teal-2)"/>
-                        </linearGradient>
-                    </defs>
-                    <circle class="donut-track" cx="80" cy="80" r="66"></circle>
+                    <circle class="donut-track an-donut-track" cx="80" cy="80" r="66"></circle>
                     {% if stats.missed > 0 %}
-                    <circle class="donut-seg seg-missed" data-seg="missed" cx="80" cy="80" r="66"
+                    <circle class="donut-seg seg-missed an-donut-stroke" data-seg="missed" cx="80" cy="80" r="66"
                         stroke-dasharray="{{ stats.donut_circ }}"
                         stroke-dashoffset="0"></circle>
                     {% endif %}
-                    <circle class="donut-seg seg-done" data-seg="done" cx="80" cy="80" r="66"
-                        stroke="url(#hcDonutGrad)"
+                    <circle class="donut-seg seg-done an-donut-stroke" data-seg="done" cx="80" cy="80" r="66"
+                        stroke="var(--teal)"
                         stroke-dasharray="{{ stats.donut_circ }}"
                         stroke-dashoffset="{{ stats.donut_done_offset }}"
                         style="--circ: {{ stats.donut_circ }}; --target-offset: {{ stats.donut_done_offset }};"></circle>
                 </svg>
-                <div class="donut-center">
-                    <strong data-donut-pct><b data-count="{{ stats.done_pct }}">{{ stats.done_pct }}</b>%</strong>
+                <div class="donut-center an-donut-center">
+                    <strong data-donut-pct>{{ stats.done_pct }}%</strong>
                     <small data-donut-label>Completed</small>
                 </div>
             </div>
 
-            <div class="donut-legend">
-                <div class="legend-card" data-legend="done" tabindex="0">
-                    <div class="legend-left">
-                        <span class="dot done"></span>
-                        <div>
-                            <strong>Completed</strong>
-                            <small>Finished on time</small>
-                        </div>
-                    </div>
-                    <div class="legend-right">
-                        <strong>{{ stats.done }}</strong>
-                        <span class="pct-pill ok">{{ stats.done_pct }}%</span>
-                    </div>
+            <div class="an-breakdown-rows">
+                <div class="an-breakdown-row" data-legend="done" tabindex="0">
+                    <span class="an-bd-label"><i class="dot done"></i>Completed</span>
+                    <span class="an-bd-vals"><strong>{{ stats.done }}</strong><small>{{ stats.done_pct }}%</small></span>
                 </div>
-                <div class="legend-card" data-legend="missed" tabindex="0">
-                    <div class="legend-left">
-                        <span class="dot missed"></span>
-                        <div>
-                            <strong>Missed</strong>
-                            <small>Unfinished at week end</small>
-                        </div>
-                    </div>
-                    <div class="legend-right">
-                        <strong>{{ stats.missed }}</strong>
-                        <span class="pct-pill warn">{{ stats.missed_pct }}%</span>
-                    </div>
+                <div class="an-breakdown-row" data-legend="missed" tabindex="0">
+                    <span class="an-bd-label"><i class="dot missed"></i>Missed</span>
+                    <span class="an-bd-vals"><strong>{{ stats.missed }}</strong><small>{{ stats.missed_pct }}%</small></span>
                 </div>
             </div>
-        </div>
-        <div class="ratio-bar" aria-hidden="true">
-            <span class="ratio-done" style="width: {{ stats.done_pct }}%"></span>
-            <span class="ratio-missed" style="width: {{ stats.missed_pct }}%"></span>
         </div>
     </section>
 </div>
 
-<div class="grid-2 stagger">
-    <section class="card analytics-card animate-in">
-        <div class="card-head">
+<!-- Row 3: Clean 3-Column Breakdown — Members, Chores & Weekly Rhythm -->
+<div class="an-secondary-grid">
+    <!-- Member Workload -->
+    <section class="card an-card animate-in">
+        <div class="an-card-head">
             <div>
-                <h2>Completed tasks per member</h2>
-                <p class="card-sub">Fairness, completion rate &amp; household share</p>
+                <h2>Member workload</h2>
+                <p class="card-sub">Completed chores by person</p>
             </div>
             {% if stats.members|length > 1 %}
-            <div class="filter-pills" role="group" aria-label="Sort members" data-member-sort>
-                <button type="button" class="pill active" data-sort="done">Most done</button>
-                <button type="button" class="pill" data-sort="rate">Best rate</button>
+            <div class="filter-pills an-seg" role="group" aria-label="Sort members" data-member-sort>
+                <button type="button" class="pill active" data-sort="done">Done</button>
+                <button type="button" class="pill" data-sort="rate">Rate</button>
             </div>
             {% endif %}
         </div>
-        <ul class="bars member-bars" data-member-list>
+
+        <ul class="an-list" data-member-list>
             {% for m in stats.members %}
-            <li class="member-bar-item" data-done="{{ m.done }}" data-rate="{{ m.rate }}" data-width-done="{{ m.width }}" data-width-rate="{{ m.rate }}">
-                <div class="bar-label">
-                    <div class="member-bar-who">
-                        <span class="rank-badge rank-{{ forloop.counter }}">#{{ forloop.counter }}</span>
+            <li class="an-list-item member-bar-item" data-done="{{ m.done }}" data-rate="{{ m.rate }}" data-width-done="{{ m.width }}" data-width-rate="{{ m.rate }}">
+                <div class="an-item-top">
+                    <div class="an-item-who">
                         <span class="avatar avatar-sm avatar-c{{ m.member_id|divisibleby:4|yesno:'3,0' }}{% if m.member_id|divisibleby:3 %} avatar-c2{% elif m.member_id|divisibleby:2 %} avatar-c1{% endif %}" aria-hidden="true">{{ m.member__display_name|slice:":1"|upper }}</span>
-                        <a class="member-bar-name member-drill-link" href="{% url 'history' %}?member={{ m.member_id }}" title="Filter history by {{ m.member__display_name }}">
+                        <a class="an-item-name member-bar-name" href="{% url 'history' %}?member={{ m.member_id }}" title="Filter history by {{ m.member__display_name }}">
                             {{ m.member__display_name }}
                         </a>
                     </div>
-                    <div class="bar-metrics">
-                        <span class="share-chip">{{ m.share }}% share</span>
+                    <div class="an-item-metrics">
                         <strong>{{ m.done }}/{{ m.total }}</strong>
-                        <span class="pct-pill {% if m.rate >= 80 %}ok{% elif m.rate >= 50 %}sun{% else %}warn{% endif %}">{{ m.rate }}%</span>
+                        <span class="an-item-pct {% if m.rate >= 80 %}is-ok{% elif m.rate >= 50 %}is-sun{% else %}is-warn{% endif %}">{{ m.rate }}%</span>
                     </div>
                 </div>
-                <div class="track track-split">
-                    <span class="bar-fill{% if m.done == 0 %} is-zero{% endif %}" style="--w: {{ m.width }}%; width: {{ m.width }}%"></span>
+                <div class="an-progress-track">
+                    <span class="bar-fill an-progress-fill{% if m.done == 0 %} is-zero{% endif %}" style="--w: {{ m.width }}%; width: {{ m.width }}%"></span>
                 </div>
             </li>
             {% endfor %}
         </ul>
     </section>
 
-    <section class="card analytics-card animate-in">
-        <div class="card-head">
+    <!-- Chore Reliability (defaults to All when 0 chores missed so card is always useful) -->
+    <section class="card an-card animate-in">
+        <div class="an-card-head">
             <div>
-                <h2>Completion rhythm</h2>
-                <p class="card-sub">Which days of the week chores get finished</p>
+                <h2>Chore reliability</h2>
+                <p class="card-sub">On-time rate per chore</p>
             </div>
-            {% if stats.peak_day %}
-            <span class="pct-pill ok">Peak: {{ stats.peak_day }}</span>
+            <div class="filter-pills an-seg" role="group" aria-label="Chore reliability view" data-chore-view>
+                <button type="button" class="pill{% if not stats.chores %} active{% endif %}" data-view="all">All ({{ stats.all_chores|length }})</button>
+                <button type="button" class="pill{% if stats.chores %} active{% endif %}" data-view="missed">Missed ({{ stats.chores|length }})</button>
+            </div>
+        </div>
+
+        <div data-chore-panel="all"{% if stats.chores %} hidden{% endif %}>
+            <ul class="an-list">
+                {% for c in stats.all_chores %}
+                <li class="an-list-item">
+                    <div class="an-item-top">
+                        <a class="an-item-name" href="{% url 'chore_detail' c.chore_id %}">
+                            {{ c.chore__name }}{% if not c.chore__is_active %} <span class="tag">retired</span>{% endif %}
+                        </a>
+                        <div class="an-item-metrics">
+                            <strong>{{ c.done }}/{{ c.total }}</strong>
+                            <span class="an-item-pct {% if c.done_rate >= 80 %}is-ok{% elif c.done_rate >= 50 %}is-sun{% else %}is-warn{% endif %}">{{ c.done_rate }}%</span>
+                        </div>
+                    </div>
+                    <div class="an-progress-track">
+                        <span class="bar-fill an-progress-fill{% if c.done_rate == 0 %} is-zero{% endif %}" style="--w: {{ c.done_rate }}%; width: {{ c.done_rate }}%"></span>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div data-chore-panel="missed"{% if not stats.chores %} hidden{% endif %}>
+            {% if stats.chores %}
+            <ul class="an-list">
+                {% for c in stats.chores %}
+                <li class="an-list-item">
+                    <div class="an-item-top">
+                        <a class="an-item-name" href="{% url 'chore_detail' c.chore_id %}">
+                            {{ c.chore__name }}{% if not c.chore__is_active %} <span class="tag">retired</span>{% endif %}
+                        </a>
+                        <div class="an-item-metrics">
+                            <strong>{{ c.missed }}/{{ c.total }}</strong>
+                            <span class="an-item-pct is-warn">{{ c.rate }}%</span>
+                        </div>
+                    </div>
+                    <div class="an-progress-track">
+                        <span class="bar-fill an-progress-fill is-warn" style="--w: {{ c.width }}%; width: {{ c.width }}%"></span>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="an-clean-empty">
+                <span class="an-clean-empty-icon" aria-hidden="true">&#10003;</span>
+                <strong>Zero missed chores</strong>
+                <p>Every closed assignment was finished on time.</p>
+            </div>
             {% endif %}
         </div>
+    </section>
+
+    <!-- Completion Rhythm (Pure Clean 7-Day Bar Chart — Zero Confusing Overlay Line) -->
+    <section class="card an-card animate-in">
+        <div class="an-card-head">
+            <div>
+                <h2>Completion rhythm</h2>
+                <p class="card-sub">Chores finished by day of week</p>
+            </div>
+            {% if stats.peak_day %}
+            <span class="an-peak-tag">Peak: {{ stats.peak_day|slice:":3" }}</span>
+            {% endif %}
+        </div>
+
         {% if stats.has_timestamps %}
-        <div class="rhythm-chart" role="img" aria-label="Chores completed by day of week">
+        <div class="an-rhythm-bars" role="img" aria-label="Chores completed by day of week">
             {% for d in stats.weekdays %}
-            <div class="rhythm-col{% if d.is_peak %} is-peak{% endif %}">
-                <span class="rhythm-count">{{ d.count }}</span>
-                <div class="rhythm-track">
-                    <span class="rhythm-fill" style="height: {{ d.height }}%"></span>
+            <div class="an-rhythm-col{% if d.is_peak %} is-peak{% endif %}" title="{{ d.full }}: {{ d.count }} completed">
+                <span class="an-rhythm-val">{% if d.count %}{{ d.count }}{% else %}&middot;{% endif %}</span>
+                <div class="an-rhythm-track">
+                    {% if d.count %}
+                    <span class="an-rhythm-fill" style="height: {{ d.height }}%"></span>
+                    {% endif %}
                 </div>
-                <span class="rhythm-day">{{ d.short }}</span>
+                <span class="an-rhythm-day">{{ d.short|slice:":3" }}</span>
             </div>
             {% endfor %}
         </div>
         {% else %}
-        <div class="empty-box rhythm-empty">
-            <h3>No completion timestamps yet</h3>
-            <p class="muted">As members mark chores done, your household's weekly rhythm appears here.</p>
+        <div class="an-clean-empty">
+            <strong>No timestamps yet</strong>
+            <p>Daily completion rhythm appears once chores are marked done.</p>
         </div>
         {% endif %}
     </section>
 </div>
-
-<section class="card analytics-card animate-in">
-    <div class="card-head">
-        <div>
-            <h2>Most missed chores</h2>
-            <p class="card-sub">Click any chore to view its full weekly rotation history</p>
-        </div>
-        <div class="filter-pills" role="group" aria-label="Chore reliability view" data-chore-view>
-            <button type="button" class="pill active" data-view="missed">Most missed ({{ stats.chores|length }})</button>
-            <button type="button" class="pill" data-view="all">All chores ({{ stats.all_chores|length }})</button>
-        </div>
-    </div>
-
-    <div data-chore-panel="missed">
-        {% if stats.chores %}
-        <ul class="bars warn chore-reliability-grid">
-            {% for c in stats.chores %}
-            <li>
-                <div class="bar-label">
-                    <a class="chore-drill-link" href="{% url 'chore_detail' c.chore_id %}">
-                        {{ c.chore__name }}{% if not c.chore__is_active %} <span class="tag">retired</span>{% endif %}
-                    </a>
-                    <div class="bar-metrics">
-                        <strong>{{ c.missed }} of {{ c.total }} missed</strong>
-                        <span class="pct-pill warn">{{ c.rate }}%</span>
-                    </div>
-                </div>
-                <div class="track"><span class="bar-fill" style="--w: {{ c.width }}%; width: {{ c.width }}%"></span></div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% else %}
-        <div class="zero-missed">
-            <div class="zero-missed-icon" aria-hidden="true">&#10003;</div>
-            <h3>Nothing has been missed!</h3>
-            <p>Every closed chore so far has been completed on time. Switch to <strong>All chores</strong> to view full reliability stats.</p>
-        </div>
-        {% endif %}
-    </div>
-
-    <div data-chore-panel="all" hidden>
-        <ul class="bars chore-reliability-grid">
-            {% for c in stats.all_chores %}
-            <li>
-                <div class="bar-label">
-                    <a class="chore-drill-link" href="{% url 'chore_detail' c.chore_id %}">
-                        {{ c.chore__name }}{% if not c.chore__is_active %} <span class="tag">retired</span>{% endif %}
-                    </a>
-                    <div class="bar-metrics">
-                        <strong>{{ c.done }}/{{ c.total }} done</strong>
-                        <span class="pct-pill {% if c.done_rate >= 80 %}ok{% elif c.done_rate >= 50 %}sun{% else %}warn{% endif %}">{{ c.done_rate }}%</span>
-                    </div>
-                </div>
-                <div class="track"><span class="bar-fill{% if c.done_rate == 0 %} is-zero{% endif %}" style="--w: {{ c.done_rate }}%; width: {{ c.done_rate }}%"></span></div>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
-</section>
 {% endif %}
 {% endblock %}

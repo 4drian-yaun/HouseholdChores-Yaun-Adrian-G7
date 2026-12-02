@@ -19,7 +19,7 @@
         </p>
         <div class="form-actions-row">
             <a class="btn-link secondary" href="{% url 'profile' %}">Back to profile</a>
-            <a class="btn-link" href="{% url 'member_list' %}">Go to Members &rarr;</a>
+            <a class="btn-link" href="{% url 'member_list' %}">Go to Members</a>
         </div>
         {% else %}
         <ul class="impact-list">
@@ -31,7 +31,7 @@
             {% csrf_token %}
             <div class="form-actions-row">
                 <a class="btn-link secondary" href="{% url 'profile' %}">Cancel</a>
-                <button type="submit" class="danger">Yes, leave household</button>
+                <button type="submit" class="danger">Leave household</button>
             </div>
         </form>
         {% endif %}

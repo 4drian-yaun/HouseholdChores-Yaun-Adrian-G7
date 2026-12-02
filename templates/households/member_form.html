@@ -3,15 +3,10 @@
 {% block content %}
 <div class="narrow animate-in">
     <a class="back-link" href="{% url 'member_list' %}">&larr; Back to members</a>
-    <section class="card form-card">
-        <div class="form-card-head">
-            <span class="form-emblem" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-            </span>
-            <div>
-                <h1>{{ heading }}</h1>
-                <p class="muted">Members join the rotation immediately and can be linked to an account.</p>
-            </div>
+    <section class="card form-card form-clean">
+        <div class="form-clean-head">
+            <h1>{{ heading }}</h1>
+            <p class="muted">Members join the rotation immediately and can optionally be linked to a login account.</p>
         </div>
         <form method="post" class="clean-form" novalidate>
             {% csrf_token %}
@@ -21,7 +16,7 @@
                 <label for="{{ form.display_name.id_for_label }}">Display name</label>
                 {{ form.display_name.errors }}
                 {{ form.display_name }}
-                <span class="helptext">Name shown on the shared chore chart and history.</span>
+                <span class="helptext">Name shown on the shared chore board and weekly history.</span>
             </div>
 
             <div class="form-row">

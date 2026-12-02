@@ -3,15 +3,10 @@
 {% block content %}
 <div class="narrow animate-in">
     <a class="back-link" href="{% url 'chore_list' %}">&larr; Back to chores</a>
-    <section class="card form-card">
-        <div class="form-card-head">
-            <span class="form-emblem emblem-sun" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            </span>
-            <div>
-                <h1>{{ heading }}</h1>
-                <p class="muted">Recurring chores are assigned immediately for this week and rotate every Monday.</p>
-            </div>
+    <section class="card form-card form-clean">
+        <div class="form-clean-head">
+            <h1>{{ heading }}</h1>
+            <p class="muted">Recurring chores are assigned immediately for this week and rotate every Monday.</p>
         </div>
         <form method="post" class="clean-form" novalidate>
             {% csrf_token %}
@@ -21,7 +16,7 @@
                 <label for="{{ form.name.id_for_label }}">Chore name</label>
                 {{ form.name.errors }}
                 {{ form.name }}
-                <span class="helptext">Must be unique among active chores (e.g. "Take out trash", "Vacuum living room").</span>
+                <span class="helptext">Must be unique among active chores (e.g. Take out trash, Vacuum living room).</span>
             </div>
 
             <div class="form-field">

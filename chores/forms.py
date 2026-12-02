@@ -9,9 +9,12 @@ class ChoreForm(forms.ModelForm):
         fields = ("name", "description")
         labels = {"name": "Chore name", "description": "Details (optional)"}
         widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "e.g. Take out trash"}),
-            "description": forms.TextInput(
-                attrs={"placeholder": "e.g. Empty kitchen & bathroom bins before Sunday evening"}
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Take out trash", "autocomplete": "off"}),
+            "description": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "e.g. Empty kitchen & bathroom bins before Sunday evening",
+                }
             ),
         }
 

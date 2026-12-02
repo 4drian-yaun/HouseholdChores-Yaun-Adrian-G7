@@ -54,7 +54,7 @@
 <section class="card animate-in">
     <div class="card-head">
         <div>
-            <h2>Assignment history ({{ assignments|length }})</h2>
+            <h2>Assignment history <span class="heading-count">{{ assignments|length }}</span></h2>
             <p class="card-sub">Every weekly rotation record for "{{ chore.name }}".</p>
         </div>
         {% if closed_total %}
