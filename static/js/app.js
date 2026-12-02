@@ -199,57 +199,6 @@
     }
   };
 
-  // Helper: interactive stagger dot grid (desktop mouse-only; disabled on touch/mobile)
-  const canUseKineticGrid = () =>
-    !prefersReducedMotion &&
-    window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-    window.innerWidth > 768;
-
-  const initKineticGrid = (gridEl, hostEl, colsDesktop, rowsDesktop) => {
-    if (!gridEl || !hostEl || !canUseKineticGrid()) return;
-    const cols = colsDesktop;
-    const rows = rowsDesktop;
-    gridEl.style.setProperty("--grid-cols", String(cols));
-    gridEl.style.setProperty("--grid-rows", String(rows));
-
-    const dots = [];
-    for (let i = 0; i < cols * rows; i += 1) {
-      const dot = document.createElement("span");
-      dot.className = "kinetic-dot";
-      gridEl.appendChild(dot);
-      dots.push(dot);
-    }
-
-    const triggerRipple = (originIdx) => {
-      const ox = originIdx % cols;
-      const oy = Math.floor(originIdx / cols);
-      dots.forEach((dot, idx) => {
-        const dist = Math.hypot((idx % cols) - ox, Math.floor(idx / cols) - oy);
-        if (dist > 4.2) return;
-        const delay = Math.round(dist * 46);
-        window.setTimeout(() => {
-          dot.classList.add("is-wave");
-          window.setTimeout(() => dot.classList.remove("is-wave"), 360);
-        }, delay);
-      });
-    };
-
-    let lastRipple = 0;
-    hostEl.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      const now = performance.now();
-      if (now - lastRipple < 170) return;
-      lastRipple = now;
-      const r = gridEl.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const col = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - r.left) / r.width) * cols)));
-      const row = Math.max(0, Math.min(rows - 1, Math.floor(((e.clientY - r.top) / r.height) * rows)));
-      triggerRipple(row * cols + col);
-    });
-
-    window.setTimeout(() => triggerRipple(Math.floor((rows * cols) / 2)), 260);
-  };
-
   // 4. Copy username callout button
   document.querySelectorAll(".copy-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -564,31 +513,7 @@
     });
   }
 
-  // 3) Interactive stagger dot grid (desktop mouse-only; disabled on touch/mobile)
-  if (canUseKineticGrid()) {
-    const heroGrid = document.querySelector("[data-kinetic-grid]");
-    if (heroGrid) {
-      initKineticGrid(heroGrid, heroGrid.closest(".landing-hero"), 11, 6);
-    } else {
-      const pageHead = document.querySelector(".page-head");
-      const authBox = document.querySelector(".auth.auth-centered");
-      if (pageHead) {
-        const g = document.createElement("div");
-        g.className = "kinetic-grid kinetic-grid-subtle";
-        g.setAttribute("aria-hidden", "true");
-        pageHead.prepend(g);
-        initKineticGrid(g, pageHead, 12, 3);
-      } else if (authBox) {
-        const g = document.createElement("div");
-        g.className = "kinetic-grid kinetic-grid-subtle";
-        g.setAttribute("aria-hidden", "true");
-        authBox.prepend(g);
-        initKineticGrid(g, authBox, 10, 6);
-      }
-    }
-  }
-
-  // 4) Global subtle magnetic spring pull on primary CTAs & action buttons
+  // 3) Global subtle magnetic spring pull on primary CTAs & action buttons
   if (!prefersReducedMotion && window.matchMedia("(hover: hover)").matches) {
     const magTargets = document.querySelectorAll(
       "[data-magnetic], .head-actions .btn-link, .btn-done, .landing-cta .btn-link"
