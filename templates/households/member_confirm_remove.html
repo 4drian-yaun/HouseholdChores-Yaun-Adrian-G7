@@ -13,6 +13,22 @@
                 <p class="muted">{% if member.user %}@{{ member.user.username }}{% else %}No login account{% endif %} &middot; {{ member.get_role_display }}</p>
             </div>
         </div>
+        {% if is_self %}
+        <p class="warning-text">
+            You cannot remove yourself from the household here. To step out of this household, use <strong>Leave household</strong> on your profile page.
+        </p>
+        <div class="form-actions-row">
+            <a class="btn-link secondary" href="{% url 'member_list' %}">Back to members</a>
+            <a class="btn-link" href="{% url 'household_leave' %}">Leave household &rarr;</a>
+        </div>
+        {% elif is_sole_admin %}
+        <p class="warning-text">
+            <strong>{{ member.display_name }}</strong> is the only active Household Admin. Promote another member with an account to Household Admin before removing them.
+        </p>
+        <div class="form-actions-row">
+            <a class="btn-link secondary" href="{% url 'member_list' %}">Back to members</a>
+        </div>
+        {% else %}
         <ul class="impact-list">
             <li>They will be marked inactive and skipped in all future weekly rotations.</li>
             <li>Any pending chores assigned to them this week will be handed to other active members.</li>
@@ -25,6 +41,7 @@
                 <button type="submit" class="danger">Yes, remove member</button>
             </div>
         </form>
+        {% endif %}
     </section>
 </div>
 {% endblock %}

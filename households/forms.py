@@ -20,6 +20,8 @@ class HouseholdForm(forms.ModelForm):
         name = self.cleaned_data["name"].strip()
         if not name:
             raise forms.ValidationError("A household must have a name.")
+        if len(name) < 2:
+            raise forms.ValidationError("Household name must be at least 2 characters.")
         return name
 
 
