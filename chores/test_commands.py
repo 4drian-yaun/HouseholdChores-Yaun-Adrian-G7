@@ -60,3 +60,29 @@ class RotateWeeklyCommandTests(TestCase):
         new_a2 = Assignment.objects.get(chore=c2, week_start_date=next_monday)
         self.assertEqual(old_a2.status, Assignment.Status.MISSED)
         self.assertEqual(new_a2.status, Assignment.Status.PENDING)
+
+
+class SeedDemoDataCommandTests(TestCase):
+    def test_seed_demo_data_creates_roles_history_and_is_idempotent(self):
+        out1 = StringIO()
+        call_command("seed_demo_data", stdout=out1)
+        self.assertIn("Demo Apartment 4B", out1.getvalue())
+
+        admin_user = CustomUser.objects.get(username="demo_admin")
+        member_user = CustomUser.objects.get(username="demo_member")
+        new_user = CustomUser.objects.get(username="demo_newuser")
+        self.assertTrue(admin_user.check_password("DemoAdmin2026!"))
+        self.assertTrue(member_user.check_password("DemoMember2026!"))
+        self.assertTrue(new_user.check_password("DemoNewUser2026!"))
+
+        first_count = Assignment.objects.count()
+        self.assertEqual(first_count, 16)
+        self.assertTrue(Assignment.objects.filter(status=Assignment.Status.COMPLETED).exists())
+        self.assertTrue(Assignment.objects.filter(status=Assignment.Status.MISSED).exists())
+        self.assertTrue(Assignment.objects.filter(status=Assignment.Status.PENDING).exists())
+
+        # Running a second time must be completely idempotent
+        out2 = StringIO()
+        call_command("seed_demo_data", stdout=out2)
+        self.assertEqual(Assignment.objects.count(), first_count)
+        self.assertIn("new users: 0, new assignments: 0", out2.getvalue())
