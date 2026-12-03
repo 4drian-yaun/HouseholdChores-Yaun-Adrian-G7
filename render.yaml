@@ -2,6 +2,7 @@ services:
   - type: web
     name: householdchores
     runtime: python
+    branch: main
     plan: free
     buildCommand: "bash build.sh"
     startCommand: "gunicorn householdchores.wsgi:application"
