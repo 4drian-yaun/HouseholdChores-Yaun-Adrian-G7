@@ -24,7 +24,7 @@
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-        <link rel="stylesheet" href="{% static 'css/style.css' %}?v=52">
+        <link rel="stylesheet" href="{% static 'css/style.css' %}?v=54">
     </head>
     <body class="{% if user.is_authenticated %}has-app-shell{% endif %}">
         <a class="skip-link" href="#pageContent">Skip to main content</a>
@@ -120,13 +120,6 @@
                     </div>
                     {% endif %}
 
-                    <div class="sidebar-group">
-                        <span class="sidebar-group-title">Account</span>
-                        <a href="{% url 'profile' %}" class="sidebar-link{% if active_url == 'profile' or active_url == 'password_change' or active_url == 'account_delete' or active_url == 'household_leave' %} active{% endif %}" title="Profile">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <span class="sidebar-link-text">Profile</span>
-                        </a>
-                    </div>
                 </nav>
 
                 <div class="sidebar-bottom">
@@ -147,23 +140,77 @@
                     {% endif %}
 
                     <div class="sidebar-user">
-                        <div class="sidebar-user-info">
-                            <span class="avatar avatar-sm{% if membership %} avatar-c{{ membership.id|divisibleby:4|yesno:'3,0' }}{% if membership.id|divisibleby:3 %} avatar-c2{% elif membership.id|divisibleby:2 %} avatar-c1{% endif %}{% endif %}" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
-                            <div class="sidebar-user-meta">
-                                <strong>{{ user.first_name|default:user.username }}</strong>
+                        <button
+                            type="button"
+                            class="sidebar-profile-trigger{% if active_url == 'profile' or active_url == 'password_change' or active_url == 'account_delete' or active_url == 'household_leave' %} is-active{% endif %}"
+                            id="profileMenuTrigger"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                            aria-controls="profilePopover"
+                            title="{{ user.full_name }} — Account menu"
+                        >
+                            <span class="avatar avatar-sm profile-avatar-glow{% if membership %} avatar-c{{ membership.id|divisibleby:4|yesno:'3,0' }}{% if membership.id|divisibleby:3 %} avatar-c2{% elif membership.id|divisibleby:2 %} avatar-c1{% endif %}{% endif %}" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+                            <span class="sidebar-user-meta">
+                                <strong>{{ user.full_name }}</strong>
                                 <small>@{{ user.username }}</small>
-                            </div>
-                        </div>
-                        <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
-                            {% csrf_token %}
-                            <button type="submit" class="sidebar-logout-btn" title="Log out" aria-label="Log out">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                            </button>
-                        </form>
+                            </span>
+                            <svg class="sidebar-profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+                        </button>
                     </div>
                 </div>
             </aside>
             <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+            <div class="profile-popover" id="profilePopover" role="menu" aria-label="Account menu" data-open="false" inert>
+                <div class="profile-popover-header">
+                    <span class="avatar profile-popover-avatar profile-avatar-glow{% if membership %} avatar-c{{ membership.id|divisibleby:4|yesno:'3,0' }}{% if membership.id|divisibleby:3 %} avatar-c2{% elif membership.id|divisibleby:2 %} avatar-c1{% endif %}{% endif %}" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+                    <div class="profile-popover-identity">
+                        <strong class="profile-popover-name">{{ user.full_name }}</strong>
+                        <span class="profile-popover-email">{{ user.email }}</span>
+                        <span class="profile-popover-sub">@{{ user.username }}</span>
+                        <span class="profile-popover-role{% if is_household_admin %} is-admin{% elif membership %} is-member{% else %} is-unassigned{% endif %}">{% if is_household_admin %}Household Admin{% elif membership %}Household Member{% else %}No household{% endif %}</span>
+                    </div>
+                </div>
+                <div class="profile-popover-divider" role="separator"></div>
+                <div class="profile-popover-group">
+                    <a href="{% url 'profile' %}" class="profile-menu-item{% if active_url == 'profile' or active_url == 'password_change' or active_url == 'account_delete' or active_url == 'household_leave' %} is-active{% endif %}" role="menuitem">
+                        <span class="profile-menu-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        </span>
+                        <span class="profile-menu-copy">
+                            <strong>Profile</strong>
+                            <small>View &amp; edit your account settings</small>
+                        </span>
+                    </a>
+                    <button type="button" class="profile-menu-item" id="profileThemeToggle" role="menuitem">
+                        <span class="profile-menu-icon" aria-hidden="true">
+                            <svg class="pm-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                            <svg class="pm-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                        </span>
+                        <span class="profile-menu-copy">
+                            <strong class="pm-to-light">Light mode</strong>
+                            <strong class="pm-to-dark">Dark mode</strong>
+                            <small class="pm-to-light">Switch to light appearance</small>
+                            <small class="pm-to-dark">Switch to dark appearance</small>
+                        </span>
+                    </button>
+                </div>
+                <div class="profile-popover-divider" role="separator"></div>
+                <div class="profile-popover-group">
+                    <form method="post" action="{% url 'logout' %}" class="profile-menu-logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="profile-menu-item profile-menu-item-danger" role="menuitem">
+                            <span class="profile-menu-icon is-danger" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            </span>
+                            <span class="profile-menu-copy">
+                                <strong>Log out</strong>
+                                <small>Sign out of your session</small>
+                            </span>
+                        </button>
+                    </form>
+                </div>
+            </div>
 
             <div class="app-main">
                 <header class="ws-topbar" id="topbar">
@@ -399,6 +446,6 @@
         {% endif %}
         {% endwith %}
 
-        <script src="{% static 'js/app.js' %}?v=46" defer></script>
+        <script src="{% static 'js/app.js' %}?v=47" defer></script>
     </body>
 </html>
