@@ -13,39 +13,6 @@
     {% endif %}
 </div>
 
-<!-- Row 1: Clean 4-Metric Summary Strip -->
-<section class="an-kpi-bar animate-in" aria-label="Household summary metrics">
-    <div class="an-kpi-cell">
-        <span class="an-kpi-label">Completion rate</span>
-        <strong class="an-kpi-value">{% if stats.has_data %}<span data-count="{{ stats.done_pct }}">{{ stats.done_pct }}</span><span class="an-kpi-unit">%</span>{% else %}&ndash;{% endif %}</strong>
-        <span class="an-kpi-sub">{% if stats.has_data %}{{ stats.done }} of {{ stats.total }} closed chores{% else %}No closed chores yet{% endif %}</span>
-    </div>
-
-    <div class="an-kpi-cell">
-        <span class="an-kpi-label">This week</span>
-        <strong class="an-kpi-value"><span data-count="{{ this_week.done }}">{{ this_week.done }}</span><span class="an-kpi-denom">/{{ this_week.total }}</span></strong>
-        <span class="an-kpi-sub">
-            {% if current_pending %}
-                <a class="an-kpi-link" href="{% url 'dashboard' %}">{{ current_pending }} pending</a> &middot; {{ this_week.days_left }}d left
-            {% else %}
-                All done &middot; rotates Mon
-            {% endif %}
-        </span>
-    </div>
-
-    <div class="an-kpi-cell">
-        <span class="an-kpi-label">Perfect weeks</span>
-        <strong class="an-kpi-value">{% if stats.week_count %}<span data-count="{{ stats.perfect_weeks }}">{{ stats.perfect_weeks }}</span><span class="an-kpi-denom">/{{ stats.week_count }}</span>{% else %}&ndash;{% endif %}</strong>
-        <span class="an-kpi-sub">{% if stats.week_count %}Weeks with zero missed{% else %}Starts after week 1{% endif %}</span>
-    </div>
-
-    <div class="an-kpi-cell">
-        <span class="an-kpi-label">Peak day</span>
-        <strong class="an-kpi-value">{% if stats.peak_day %}{{ stats.peak_day|slice:":3" }}{% else %}&ndash;{% endif %}</strong>
-        <span class="an-kpi-sub">{% if stats.peak_day %}Most finished on {{ stats.peak_day }}{% else %}Awaiting completions{% endif %}</span>
-    </div>
-</section>
-
 {% if not stats.has_data %}
 <section class="card analytics-empty animate-in">
     <div class="empty-emblem" aria-hidden="true">
@@ -57,7 +24,7 @@
 </section>
 {% else %}
 
-<!-- Row 2: Primary Pair — Weekly Completion Trend + Completed vs. Missed -->
+<!-- Primary Pair — Weekly Completion Trend + Completed vs. Missed -->
 <div class="an-primary-row">
     <section class="card an-card an-trend-card animate-in">
         <div class="an-card-head">

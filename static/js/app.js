@@ -128,7 +128,11 @@
 
     paletteToggle.addEventListener("click", (e) => {
       e.stopPropagation();
-      setPopoverOpen(!isPopoverOpen());
+      const willOpen = !isPopoverOpen();
+      if (willOpen && typeof window.__hcCloseProfilePopover === "function") {
+        window.__hcCloseProfilePopover(false);
+      }
+      setPopoverOpen(willOpen);
     });
 
     paletteSwatches.forEach((btn) => {
@@ -1583,6 +1587,9 @@
 
   if (appSidebar) {
     const setDrawer = (open) => {
+      if (!open && typeof window.__hcCloseProfilePopover === "function") {
+        window.__hcCloseProfilePopover(false);
+      }
       appSidebar.classList.toggle("is-open", open);
       if (sidebarScrim) sidebarScrim.hidden = !open;
       if (sidebarToggle) sidebarToggle.setAttribute("aria-expanded", String(open));
@@ -1600,6 +1607,9 @@
     }
     if (sidebarCollapseBtn) {
       sidebarCollapseBtn.addEventListener("click", () => {
+        if (typeof window.__hcCloseProfilePopover === "function") {
+          window.__hcCloseProfilePopover(false);
+        }
         const next = document.documentElement.getAttribute("data-sidebar") === "collapsed" ? "expanded" : "collapsed";
         if (next === "collapsed") {
           document.documentElement.setAttribute("data-sidebar", "collapsed");
@@ -1617,9 +1627,136 @@
     }, { passive: true });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && appSidebar.classList.contains("is-open")) {
+        const pop = document.getElementById("profilePopover");
+        if (pop && pop.getAttribute("data-open") === "true") return;
         setDrawer(false);
       }
     });
+  }
+
+  // 19b. Sidebar Floating Profile Account Popover (trigger-anchored, keyboard-accessible)
+  const profileTrigger = document.getElementById("profileMenuTrigger");
+  const profilePopover = document.getElementById("profilePopover");
+  const profileThemeToggle = document.getElementById("profileThemeToggle");
+
+  if (profileTrigger && profilePopover) {
+    const profileMenuItems = Array.from(profilePopover.querySelectorAll('[role="menuitem"]'));
+    const isProfileOpen = () => profilePopover.getAttribute("data-open") === "true";
+
+    const positionProfilePopover = () => {
+      const rect = profileTrigger.getBoundingClientRect();
+      const sidebarRect = appSidebar ? appSidebar.getBoundingClientRect() : rect;
+      const isMobile = window.innerWidth <= 960;
+      const margin = 12;
+
+      if (isMobile) {
+        profilePopover.setAttribute("data-placement", "above");
+        const popW = Math.min(296, window.innerWidth - margin * 2);
+        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - popW - margin));
+        const bottom = Math.max(margin, Math.round(window.innerHeight - rect.top + 8));
+        profilePopover.style.left = `${Math.round(left)}px`;
+        profilePopover.style.bottom = `${bottom}px`;
+      } else {
+        profilePopover.setAttribute("data-placement", "side");
+        const left = Math.min(
+          Math.round(sidebarRect.right + 14),
+          Math.max(margin, window.innerWidth - 310)
+        );
+        const bottom = Math.max(14, Math.round(window.innerHeight - rect.bottom));
+        profilePopover.style.left = `${left}px`;
+        profilePopover.style.bottom = `${bottom}px`;
+      }
+    };
+
+    const setProfileOpen = (open, restoreFocus = false) => {
+      if (open) {
+        if (palettePopover && palettePopover.getAttribute("data-open") === "true") {
+          palettePopover.setAttribute("data-open", "false");
+          palettePopover.setAttribute("inert", "");
+          if (paletteToggle) paletteToggle.setAttribute("aria-expanded", "false");
+        }
+        positionProfilePopover();
+        profilePopover.removeAttribute("inert");
+        profilePopover.setAttribute("data-open", "true");
+        profileTrigger.setAttribute("aria-expanded", "true");
+      } else {
+        profilePopover.setAttribute("data-open", "false");
+        profilePopover.setAttribute("inert", "");
+        profileTrigger.setAttribute("aria-expanded", "false");
+        if (restoreFocus) {
+          profileTrigger.focus();
+        }
+      }
+    };
+
+    window.__hcCloseProfilePopover = (restoreFocus = false) => {
+      if (isProfileOpen()) setProfileOpen(false, restoreFocus);
+    };
+
+    profileTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setProfileOpen(!isProfileOpen(), false);
+    });
+
+    profileTrigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setProfileOpen(true, false);
+        const target = e.key === "ArrowUp" ? profileMenuItems[profileMenuItems.length - 1] : profileMenuItems[0];
+        if (target) target.focus();
+      }
+    });
+
+    profilePopover.addEventListener("keydown", (e) => {
+      if (!isProfileOpen()) return;
+      const idx = profileMenuItems.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = profileMenuItems[(idx + 1) % profileMenuItems.length];
+        if (next) next.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = profileMenuItems[(idx - 1 + profileMenuItems.length) % profileMenuItems.length];
+        if (prev) prev.focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        if (profileMenuItems[0]) profileMenuItems[0].focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        if (profileMenuItems[profileMenuItems.length - 1]) profileMenuItems[profileMenuItems.length - 1].focus();
+      }
+    });
+
+    if (profileThemeToggle) {
+      profileThemeToggle.addEventListener("click", () => {
+        const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        const next = current === "dark" ? "light" : "dark";
+        applyTheme(next, true, true);
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      if (isProfileOpen() && !profilePopover.contains(e.target) && !profileTrigger.contains(e.target)) {
+        setProfileOpen(false, false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isProfileOpen()) {
+        e.stopPropagation();
+        setProfileOpen(false, true);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (isProfileOpen()) positionProfilePopover();
+    }, { passive: true });
+
+    if (appSidebar) {
+      appSidebar.addEventListener("scroll", () => {
+        if (isProfileOpen()) positionProfilePopover();
+      }, { passive: true });
+    }
   }
 
   // Gliding 2px underline indicator for Workspace Tabs & CRM Filter Tabs
