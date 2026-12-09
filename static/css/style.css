@@ -3050,7 +3050,7 @@ textarea {
 }
 
 .pw-rules,
-form > ul:not(.errorlist) {
+form > ul:not(.errorlist):not(.onboard-perks) {
   margin: 0 0 4px;
   padding: 13px 15px;
   border-radius: 12px;
@@ -3113,7 +3113,7 @@ form > ul:not(.errorlist) {
   color: #ffffff;
 }
 
-form > ul:not(.errorlist) {
+form > ul:not(.errorlist):not(.onboard-perks) {
   list-style: none;
   margin-bottom: 18px;
   display: flex;
@@ -3121,7 +3121,7 @@ form > ul:not(.errorlist) {
   gap: 5px;
 }
 
-form > ul:not(.errorlist) li {
+form > ul:not(.errorlist):not(.onboard-perks) li {
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--ink-soft);
@@ -3129,7 +3129,7 @@ form > ul:not(.errorlist) li {
   position: relative;
 }
 
-form > ul:not(.errorlist) li::before {
+form > ul:not(.errorlist):not(.onboard-perks) li::before {
   content: "\2022";
   position: absolute;
   left: 4px;
@@ -6813,10 +6813,30 @@ button.mode-btn.active {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
-@media (max-width: 480px) {
-  .palette-popover {
-    right: -40px;
-    width: min(312px, calc(100vw - 24px));
+@media (max-width: 560px) {
+  body:not(.has-app-shell) .palette-popover {
+    right: -44px;
+    width: min(328px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 76px);
+  }
+
+  body.has-app-shell .palette-popover {
+    right: 0;
+    left: auto;
+    width: min(328px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 76px);
+  }
+
+  .palette-popover button.combo-swatch {
+    padding: 7px 6px;
+    gap: 5px;
+  }
+
+  .palette-popover .combo-palette-grid .swatch-circle {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -9170,6 +9190,7 @@ body.has-app-shell {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   width: 244px;
   flex: 0 0 244px;
   display: flex;
@@ -9481,6 +9502,7 @@ html[data-sidebar="collapsed"] .sidebar-user {
 /* Sidebar Pinned Bottom Floating Cycle Card (Conceptzilla Promo Card Pattern) */
 .sidebar-bottom {
   margin-top: auto;
+  flex-shrink: 0;
   padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
@@ -11219,8 +11241,11 @@ button.cmd-item.is-selected {
     left: 0;
     top: 0;
     bottom: 0;
+    height: auto;
+    max-height: 100dvh;
     width: 264px !important;
     flex-basis: auto !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     transform: translateX(-104%);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
   }
@@ -14146,6 +14171,8 @@ html[data-sidebar="collapsed"] body.has-app-shell button.sidebar-profile-trigger
   bottom: 14px;
   width: 296px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
   border-radius: 18px;
   background: var(--card);
   border: 1px solid var(--line);
